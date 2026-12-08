@@ -10,6 +10,48 @@ import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 
 const PHOTO_LIMIT = 10 * 1024 * 1024;
 
+function AddCategoryDialog({ onSaved, onClose, trigger }) {
+  const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!name.trim() || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const { data } = await api.post("/gallery/categories", { name: name.trim() });
+      onSaved(data);
+      toast.success("Category saved");
+    } catch (err) {
+      setError(fmtErr(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
+      <DialogContent onCloseAutoFocus={(event) => { event.preventDefault(); trigger.current?.focus(); }} aria-describedby={undefined}
+        className="w-[min(92vw,26rem)] max-w-none rounded-xl border-[#E9DED5] bg-[#FAF8F5]">
+        <DialogTitle className="pr-7 font-serif text-2xl text-[#2B1B17]">Add category</DialogTitle>
+        <form onSubmit={submit} className="grid gap-4">
+          <div>
+            <label className="pq-label" htmlFor="gallery-new-category">Category name</label>
+            <input id="gallery-new-category" required maxLength={80} disabled={saving} value={name}
+              onChange={(event) => setName(event.target.value)} className="pq-input" placeholder="e.g. Graduation" />
+          </div>
+          {error && <p role="alert" className="text-sm text-[#9E2A2B]">{error}</p>}
+          <button type="submit" disabled={saving || !name.trim()} className="pq-btn-primary">
+            {saving ? "Saving…" : "Save category"}
+          </button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function UploadPhotoDialog({ categories, selected, onCategory, onUploaded, onClose, trigger }) {
   const [categoryId, setCategoryId] = useState(selected);
   const [categoryName, setCategoryName] = useState("");
@@ -148,8 +190,10 @@ export default function Gallery() {
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [result, setResult] = useState(null);
   const [revision, setRevision] = useState(0);
+  const [addingCategory, setAddingCategory] = useState(false);
   const [addingPhoto, setAddingPhoto] = useState(false);
   const [deletingPhoto, setDeletingPhoto] = useState(null);
+  const categoryButton = useRef(null);
   const addButton = useRef(null);
   const deleteButton = useRef(null);
   const filterSelect = useRef(null);
@@ -184,6 +228,11 @@ export default function Gallery() {
     setCategories((current) => [...current.filter(({ id }) => id !== created.id), created]
       .sort((left, right) => left.name.localeCompare(right.name)));
   };
+  const onCategorySaved = (created) => {
+    onCategory(created);
+    setParams({ category: created.id });
+    setAddingCategory(false);
+  };
   const onUploaded = (categoryId) => {
     setParams({ category: categoryId });
     setRevision((value) => value + 1);
@@ -196,6 +245,9 @@ export default function Gallery() {
   return (
     <div data-testid="gallery-page">
       <PageHeader title="Gallery">
+        <button ref={categoryButton} type="button" onClick={() => setAddingCategory(true)} disabled={loadingCategories || !!categoryError} className="pq-btn-outline">
+          <Plus size={16} /> Add category
+        </button>
         <button ref={addButton} type="button" onClick={() => setAddingPhoto(true)} disabled={loadingCategories || !!categoryError} className="pq-btn-primary">
           <ImagePlus size={16} /> Add cake photo
         </button>
@@ -255,6 +307,7 @@ export default function Gallery() {
         </ul>
       )}
 
+      {addingCategory && <AddCategoryDialog onSaved={onCategorySaved} trigger={categoryButton} onClose={() => setAddingCategory(false)} />}
       {addingPhoto && <UploadPhotoDialog categories={categories} selected={category} onCategory={onCategory}
         onUploaded={onUploaded} trigger={addButton} onClose={() => setAddingPhoto(false)} />}
       {deletingPhoto && <DeletePhotoDialog photo={deletingPhoto} onClose={() => setDeletingPhoto(null)}
