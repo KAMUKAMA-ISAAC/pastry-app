@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ImagePlus, Plus, Search } from "lucide-react";
+import { ImagePlus, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api, { fmtErr } from "../lib/api";
 import CakePhoto from "../components/CakePhoto";
 import { EmptyState, PageHeader } from "../components/ui-bits";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from "../components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 
 const PHOTO_LIMIT = 10 * 1024 * 1024;
@@ -101,6 +102,43 @@ function UploadPhotoDialog({ categories, selected, onCategory, onUploaded, onClo
   );
 }
 
+function DeletePhotoDialog({ photo, onClose, onDeleted, onCloseAutoFocus }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const removePhoto = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await api.delete(`/gallery/photos/${encodeURIComponent(photo.id)}`);
+      onDeleted();
+      toast.success("Photo deleted from the Gallery");
+    } catch (err) {
+      setError(fmtErr(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <AlertDialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus} className="w-[min(92vw,26rem)] rounded-xl border-[#E9DED5] bg-[#FAF8F5] p-5 sm:p-6">
+        <AlertDialogTitle className="font-serif text-2xl text-[#2B1B17]">Delete cake photo?</AlertDialogTitle>
+        <AlertDialogDescription className="break-words text-[#5A483E]">
+          {photo.title ? `“${photo.title}” will be removed from the Gallery.` : "This photo will be removed from the Gallery."}
+        </AlertDialogDescription>
+        {error && <p role="alert" className="text-sm text-[#9E2A2B]">{error}</p>}
+        <AlertDialogFooter className="gap-2 sm:space-x-0">
+          <AlertDialogCancel disabled={busy} className="pq-btn-outline mt-0">Cancel</AlertDialogCancel>
+          <button type="button" disabled={busy} className="pq-btn-primary !bg-[#9E2A2B] hover:!bg-[#812223]" onClick={removePhoto}>
+            {busy ? "Deleting…" : "Delete photo"}
+          </button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 export default function Gallery() {
   const [params, setParams] = useSearchParams();
   const category = params.get("category") || "";
@@ -111,7 +149,10 @@ export default function Gallery() {
   const [result, setResult] = useState(null);
   const [revision, setRevision] = useState(0);
   const [addingPhoto, setAddingPhoto] = useState(false);
+  const [deletingPhoto, setDeletingPhoto] = useState(null);
   const addButton = useRef(null);
+  const deleteButton = useRef(null);
+  const filterSelect = useRef(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -163,7 +204,7 @@ export default function Gallery() {
       <div className="mb-5 grid gap-3 sm:grid-cols-[minmax(11rem,16rem)_minmax(0,24rem)] sm:items-end">
         <div>
           <label htmlFor="gallery-filter" className="pq-label">Category</label>
-          <select id="gallery-filter" value={category} onChange={(event) => updateFilter("category", event.target.value)} className="pq-input">
+          <select ref={filterSelect} id="gallery-filter" value={category} onChange={(event) => updateFilter("category", event.target.value)} className="pq-input">
             <option value="">All categories</option>
             {categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
           </select>
@@ -192,16 +233,22 @@ export default function Gallery() {
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4" data-testid="gallery-grid">
           {active.photos.map((photo) => {
             const categoryName = categoryNames.get(photo.category_id);
+            const caption = photo.title || categoryName || "Gallery";
             return (
-              <li key={photo.id} className="pq-card min-w-0 p-2 sm:p-2.5">
+              <li key={photo.id} className="pq-card flex min-w-0 flex-col p-2 sm:p-2.5">
                 <CakePhoto imageUrl={`/api/gallery/files/${encodeURIComponent(photo.id)}`} orderNumber={photo.id}
-                  caption={photo.title || categoryName || "Gallery"} portrait className="block w-full" />
-                {(photo.title || !category) && (
-                  <div className="px-1 pt-2.5 pb-1 sm:px-2">
+                  caption={caption} portrait className="block w-full" />
+                <div className="mt-auto flex items-center justify-between gap-1 pt-1">
+                  <div className="min-w-0 pl-1 sm:pl-2">
                     {photo.title && <p className="break-words text-sm font-semibold text-[#2B1B17]">{photo.title}</p>}
                     {!category && categoryName && <p className="break-words text-xs text-[#78665E]">{categoryName}</p>}
                   </div>
-                )}
+                  <button type="button" aria-label={`Delete cake photo for ${caption}`} title="Delete photo"
+                    className="grid size-11 shrink-0 place-items-center rounded-lg text-[#9E2A2B] hover:bg-[#FBF2F0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9E2A2B]"
+                    onClick={(event) => { deleteButton.current = event.currentTarget; setDeletingPhoto(photo); }}>
+                    <Trash2 size={16} aria-hidden="true" />
+                  </button>
+                </div>
               </li>
             );
           })}
@@ -210,6 +257,16 @@ export default function Gallery() {
 
       {addingPhoto && <UploadPhotoDialog categories={categories} selected={category} onCategory={onCategory}
         onUploaded={onUploaded} trigger={addButton} onClose={() => setAddingPhoto(false)} />}
+      {deletingPhoto && <DeletePhotoDialog photo={deletingPhoto} onClose={() => setDeletingPhoto(null)}
+        onDeleted={() => {
+          deleteButton.current = null;
+          setDeletingPhoto(null);
+          setRevision((value) => value + 1);
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          (deleteButton.current?.isConnected ? deleteButton.current : filterSelect.current)?.focus();
+        }} />}
     </div>
   );
 }

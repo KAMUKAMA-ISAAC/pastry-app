@@ -137,7 +137,7 @@ export default function Orders() {
       </PageHeader>
 
       <div role="group" aria-label="Order date and archive view"
-        className="mb-3 grid grid-cols-3 gap-1 rounded-xl border border-[#EDE5DE] bg-white p-1 sm:inline-grid"
+        className="mb-3 grid grid-cols-3 gap-1 rounded-xl border border-[#EDE5DE] bg-white p-1 sm:inline-grid lg:grid lg:w-full"
         data-testid="orders-view-switch">
         {ORDER_VIEWS.map(({ id, label }) => (
           <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}

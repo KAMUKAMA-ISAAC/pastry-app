@@ -6,7 +6,7 @@ import unicodedata
 from uuid import NAMESPACE_URL, uuid5
 
 from asyncpg import UniqueViolationError
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from fastapi.responses import RedirectResponse
 from PIL import Image
 from pydantic import BaseModel, Field
@@ -62,7 +62,7 @@ async def list_photos(
     q: str = Query("", max_length=120),
     _user=Depends(gallery_staff),
 ):
-    filters = {}
+    filters = {"is_deleted": {"$ne": True}}
     if category_id:
         filters["category_id"] = category_id
     if q.strip():
@@ -123,7 +123,18 @@ async def upload_photo(
 
 @router.get("/files/{photo_id}")
 async def get_photo(photo_id: str, _user=Depends(gallery_staff)):
-    photo = await db.gallery_photos.find_one({"id": photo_id}, {"storage_path": 1})
+    photo = await db.gallery_photos.find_one(
+        {"id": photo_id, "is_deleted": {"$ne": True}}, {"storage_path": 1}
+    )
     if not photo:
         raise HTTPException(404, "Gallery photo not found.")
     return RedirectResponse(signed_url(photo["storage_path"]), status_code=302, headers={"Cache-Control": "private, no-store"})
+
+
+@router.delete("/photos/{photo_id}", status_code=204)
+async def delete_photo(photo_id: str, user=Depends(gallery_staff)):
+    await db.gallery_photos.update_one(
+        {"id": photo_id, "is_deleted": {"$ne": True}},
+        {"$set": {"is_deleted": True, "deleted_at": now_iso(), "deleted_by": user["id"]}},
+    )
+    return Response(status_code=204)
