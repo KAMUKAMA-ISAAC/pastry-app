@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Plus, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -22,6 +22,7 @@ const ORDER_VIEWS = [
 function ordersApiQuery(params, view) {
   const query = new URLSearchParams(params);
   query.delete("view");
+  query.delete("page");
   if (view !== "archived") query.delete("archived");
   if (view === "upcoming") {
     const today = todayInKampala();
@@ -32,6 +33,7 @@ function ordersApiQuery(params, view) {
   return query.toString();
 }
 
+const ORDERS_BATCH_SIZE = 25;
 const PAYMENT_STATUSES = ["Unpaid", "Partially Paid", "Fully Paid", "Overpaid"];
 
 export default function Orders() {
@@ -39,6 +41,8 @@ export default function Orders() {
   const { state } = useLocation();
   const [result, setResult] = useState(null);
   const [refresh, setRefresh] = useState(0);
+  const [scrollSentinel, setScrollSentinel] = useState(null);
+  const activeRequest = useRef(null);
   const [meta, setMeta] = useState(null);
   const [flavors, setFlavors] = useState([]);
   const [types, setTypes] = useState([]);
@@ -60,8 +64,8 @@ export default function Orders() {
     : archived ? "archived" : defaultView;
   const query = ordersApiQuery(params, view);
   const currentResult = result?.query === query && result.refresh === refresh ? result : null;
-  const data = currentResult?.data;
-  const error = currentResult?.error;
+  const items = currentResult?.items;
+  const { error, hasMore, loading } = currentResult || {};
 
   const setView = (nextView) => {
     if (nextView === view) return;
@@ -74,21 +78,59 @@ export default function Orders() {
   const setParam = (k, v) => {
     const p = new URLSearchParams(params);
     if (v) p.set(k, v); else p.delete(k);
-    if (k !== "page") p.delete("page");
+    p.delete("page");
     setParams(p);
   };
 
+  const loadOrders = useCallback(async () => {
+    const request = activeRequest.current;
+    if (!request || request.loading || !request.hasMore || request.controller.signal.aborted) return;
+
+    const { controller, query, refresh } = request;
+    const page = request.page + 1;
+    const search = new URLSearchParams(query);
+    search.set("page", String(page));
+    search.set("limit", String(ORDERS_BATCH_SIZE));
+
+    request.loading = true;
+    const showResult = (error = null) => setResult({
+      query, refresh, items: request.items, hasMore: request.hasMore, loading: request.loading, error,
+    });
+    showResult();
+
+    try {
+      const { data } = await api.get("/orders", { params: search, signal: controller.signal });
+      if (controller.signal.aborted) return;
+      const byId = new Map((request.items || []).map((order) => [order.id, order]));
+      data.items.forEach((order) => byId.set(order.id, order));
+      request.items = [...byId.values()];
+      request.page = page;
+      request.hasMore = data.items.length === ORDERS_BATCH_SIZE && page * ORDERS_BATCH_SIZE < data.total;
+      request.loading = false;
+      showResult();
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      request.loading = false;
+      showResult(fmtErr(error));
+    }
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
-    api.get("/orders", { params: new URLSearchParams(query), signal: controller.signal })
-      .then(({ data }) => {
-        if (!controller.signal.aborted) setResult({ query, refresh, data });
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted) setResult({ query, refresh, error: fmtErr(error) });
-      });
+    activeRequest.current = { controller, query, refresh, page: 0, items: null, hasMore: true, loading: false };
+    loadOrders();
     return () => controller.abort();
-  }, [query, refresh]);
+  }, [query, refresh, loadOrders]);
+
+  useEffect(() => {
+    if (!scrollSentinel || !hasMore || loading || error) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) loadOrders();
+    }, { rootMargin: "0px 0px 240px" });
+    observer.observe(scrollSentinel);
+    return () => observer.disconnect();
+  }, [scrollSentinel, hasMore, loading, error, loadOrders]);
+
   useEffect(() => {
     api.get("/orders/meta").then((r) => setMeta(r.data)).catch(() => {});
     api.get("/catalog/flavors").then((r) => setFlavors(r.data.filter((f) => f.active))).catch(() => {});
@@ -113,8 +155,6 @@ export default function Orders() {
     : tab === "normal"
       ? "Small Cake Orders"
       : "Cake Orders";
-  const page = Number(get("page") || 1);
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / 25)) : 1;
 
   /* Count active filters (excluding category tab and page) */
   const FILTER_KEYS = ["q", "status", ...(showMoney ? ["payment_status"] : []), "flavor", "cake_type", "fulfillment", "date_from", "date_to"];
@@ -359,14 +399,14 @@ export default function Orders() {
       {/* ============================================================
           Results
       ============================================================ */}
-      {error ? (
+      {error && !items ? (
         <div role="alert" className="pq-card p-4 text-sm text-[#5A483E]">
           <p>{error}</p>
-          <button type="button" className="pq-btn-outline mt-3" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+          <button type="button" className="pq-btn-outline mt-3" onClick={loadOrders}>Try again</button>
         </div>
-      ) : !data ? (
+      ) : !items ? (
         <div className="pq-card h-64 animate-pulse" aria-label="Loading orders" />
-      ) : data.items.length === 0 ? (
+      ) : items.length === 0 ? (
         <EmptyState
           testid="orders-empty"
           title={view === "upcoming" ? "No upcoming orders found" : "No orders found"}
@@ -380,7 +420,7 @@ export default function Orders() {
         <>
           {/* Mobile: card list instead of table */}
           <div className="sm:hidden space-y-3" data-testid="orders-list-mobile">
-            {data.items.map((o) => (
+            {items.map((o) => (
               <div key={o.id} className="pq-card p-4 hover:border-[#D8A49B]/60 transition-colors" data-testid={`order-card-${o.order_number}`}>
                 <button
                   type="button"
@@ -459,7 +499,7 @@ export default function Orders() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F2EAE1]">
-                {data.items.map((o) => (
+                {items.map((o) => (
                   <tr
                     key={o.id}
                     onClick={() => navigate(`/orders/${o.id}`)}
@@ -512,30 +552,14 @@ export default function Orders() {
             </table>
           </div>
 
-          {/* Pagination */}
-          <div className="flex flex-wrap items-center justify-between mt-4 gap-3" data-testid="orders-pagination">
-            <p className="text-xs text-[#78665E]">
-              {data.total} orders · page {page} of {totalPages}
-            </p>
-            <div className="flex gap-2">
-              <button
-                disabled={page <= 1}
-                onClick={() => setParam("page", String(page - 1))}
-                className="pq-btn-outline !py-1.5 !px-3 text-xs"
-                data-testid="orders-prev-page"
-              >
-                Previous
-              </button>
-              <button
-                disabled={page >= totalPages}
-                onClick={() => setParam("page", String(page + 1))}
-                className="pq-btn-outline !py-1.5 !px-3 text-xs"
-                data-testid="orders-next-page"
-              >
-                Next
-              </button>
+          {hasMore && <div ref={setScrollSentinel} aria-hidden="true" className="h-px" />}
+          {loading && <p role="status" className="mt-3 text-center text-xs text-[#78665E]">Loading more orders…</p>}
+          {error && (
+            <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 text-sm text-[#5A483E]">
+              <p>{error}</p>
+              <button type="button" className="pq-btn-outline" onClick={loadOrders}>Try again</button>
             </div>
-          </div>
+          )}
         </>
       )}
     </div>
