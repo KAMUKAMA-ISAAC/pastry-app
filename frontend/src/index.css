@@ -261,3 +261,13 @@
         text-overflow: ellipsis;
     }
 }
+
+.pq-amount {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.pq-balance {
+    color: #913c36;
+    font-weight: 700;
+}

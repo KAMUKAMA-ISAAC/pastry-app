@@ -1,52 +1,55 @@
 import { CakeSlice } from "lucide-react";
 import { todayInKampala } from "../lib/studio-date";
 
+const NEUTRAL = "bg-[#F5EFEA] text-[#5A483E] border-[#EDE5DE]";
+const SAGE = "bg-[#EEF4EB] text-[#315630] border-[#CADBC2]";
+const HONEY = "bg-[#FAF1E5] text-[#825425] border-[#EDDCC5]";
+const ROSE = "bg-[#F7EBE8] text-[#8F463B] border-[#EAC9C1]";
+const ATTENTION = "bg-[#FDF0F0] text-[#9E2A2B] border-[#F5CDCD]";
+
 export const STATUS_STYLES = {
-  Inquiry: "bg-[#F5EFEA] text-[#4A3B32] border-[#EDE5DE]",
-  Confirmed: "bg-[#EEF4EB] text-[#2E5A2A] border-[#CADBC2]",
-  "Deposit Pending": "bg-[#FDF0F0] text-[#9E2A2B] border-[#F5CDCD]",
-  "Deposit Paid": "bg-[#EEF4EB] text-[#2E5A2A] border-[#CADBC2]",
-  "In Preparation": "bg-[#FAF1E8] text-[#9E5A20] border-[#F0D5BD]",
-  Baking: "bg-[#FAF1E8] text-[#9E5A20] border-[#F0D5BD]",
-  Decorating: "bg-[#F3EBF7] text-[#6B3280] border-[#DFCBE8]",
-  Ready: "bg-[#F3EBF7] text-[#6B3280] border-[#DFCBE8]",
-  "Picked Up": "bg-[#F5EFEA] text-[#4A3B32] border-[#EDE5DE]",
-  Delivered: "bg-[#F5EFEA] text-[#4A3B32] border-[#EDE5DE]",
-  Completed: "bg-[#EEF4EB] text-[#2E5A2A] border-[#CADBC2]",
-  Cancelled: "bg-[#FDF0F0] text-[#9E2A2B] border-[#F5CDCD]",
+  Inquiry: NEUTRAL,
+  Confirmed: SAGE,
+  "Deposit Pending": ATTENTION,
+  "Deposit Paid": SAGE,
+  "In Preparation": HONEY,
+  Baking: HONEY,
+  Decorating: ROSE,
+  Ready: SAGE,
+  "Picked Up": SAGE,
+  Delivered: SAGE,
+  Completed: SAGE,
+  Cancelled: NEUTRAL,
 };
 
 export const PAY_STYLES = {
-  Unpaid: "bg-[#FDF0F0] text-[#9E2A2B] border-[#F5CDCD]",
-  "Partially Paid": "bg-[#FAF1E8] text-[#B45309] border-[#F0D5BD]",
-  "Fully Paid": "bg-[#EEF4EB] text-[#2E5A2A] border-[#CADBC2]",
-  Overpaid: "bg-[#F3EBF7] text-[#6B3280] border-[#DFCBE8]",
+  Unpaid: HONEY,
+  "Partially Paid": HONEY,
+  "Fully Paid": SAGE,
+  Overpaid: NEUTRAL,
 };
 
+export const CAKE_CATEGORIES = {
+  wedding_intro: { label: "Wedding & Intro", pill: ROSE, dot: "bg-[#AD6156]" },
+  normal: { label: "Small Cake", pill: HONEY, dot: "bg-[#AC7F47]" },
+};
+
+export function cakeCategory(category) {
+  return category === "wedding_intro" ? CAKE_CATEGORIES.wedding_intro : CAKE_CATEGORIES.normal;
+}
+
+const badgeClassName = "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold leading-snug";
+
 export function Badge({ label, styles, testid }) {
-  return (
-    <span
-      data-testid={testid}
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-wide ${styles[label] || "bg-[#F5EFEA] text-[#4A3B32] border-[#EDE5DE]"}`}
-    >
-      {label}
-    </span>
-  );
+  return <span data-testid={testid} className={`${badgeClassName} ${styles[label] || NEUTRAL}`}>{label}</span>;
 }
 
 export const StatusBadge = ({ s, testid }) => <Badge label={s} styles={STATUS_STYLES} testid={testid} />;
 export const PayBadge = ({ s, testid }) => <Badge label={s} styles={PAY_STYLES} testid={testid} />;
 
 export function CategoryBadge({ category, testid }) {
-  return category === "wedding_intro" ? (
-    <span data-testid={testid} className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold bg-[#F7EBE8] text-[#9E4A3B] border-[#EAC9C1]">
-      Wedding &amp; Intro
-    </span>
-  ) : (
-    <span data-testid={testid} className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold bg-[#EEF4EB] text-[#3B5A33] border-[#CADBC2]">
-      Normal Cake
-    </span>
-  );
+  const { label, pill } = cakeCategory(category);
+  return <span data-testid={testid} className={`${badgeClassName} ${pill}`}>{label}</span>;
 }
 
 export function UrgencyPill({ dateNeeded, testid }) {
@@ -55,13 +58,13 @@ export function UrgencyPill({ dateNeeded, testid }) {
   if (!Number.isFinite(days) || days < 0) return null;
   if (days === 0)
     return (
-      <span data-testid={testid} className="inline-flex items-center gap-1.5 rounded-full bg-[#9E2A2B] px-2.5 py-0.5 text-[11px] font-bold text-white animate-pulse">
+      <span data-testid={testid} className="inline-flex items-center gap-1.5 rounded-full bg-[#9E2A2B] px-2.5 py-0.5 text-[11px] font-bold text-white">
         ● DUE TODAY
       </span>
     );
   if (days <= 3)
     return (
-      <span data-testid={testid} className="inline-flex items-center gap-1.5 rounded-full bg-[#FDF0F0] border border-[#F5CDCD] px-2.5 py-0.5 text-[11px] font-bold text-[#9E2A2B]">
+      <span data-testid={testid} className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF1E5] border border-[#EDDCC5] px-2.5 py-0.5 text-[11px] font-bold text-[#825425]">
         ▲ {days} day{days > 1 ? "s" : ""} left
       </span>
     );
@@ -102,21 +105,21 @@ export function PageHeader({ title, children, testid }) {
   );
 }
 
-export function StatCard({ label, value, sub, testid }) {
+export function StatCard({ label, value, sub, testid, attention = false }) {
   return (
-    <div data-testid={testid} className="pq-card min-w-0 p-3.5 sm:p-5 hover:border-[#D8A49B]/50 transition-colors">
+    <div data-testid={testid} className={`pq-card min-w-0 p-3.5 sm:p-5 transition-colors ${attention ? "!border-[#E8C4BF] !bg-[#FBF2F0]" : "hover:border-[#D8A49B]/50"}`}>
       <p className="pq-eyebrow mb-2">{label}</p>
-      <p className="font-serif text-xl leading-tight sm:text-3xl font-light tracking-tight text-[#2B1B17]">{value}</p>
+      <p className={`font-serif text-xl leading-tight sm:text-3xl tracking-tight tabular-nums ${attention ? "font-semibold text-[#913C36]" : "font-light text-[#2B1B17]"}`}>{value}</p>
       {sub && <p className="text-xs text-[#78665E] mt-1">{sub}</p>}
     </div>
   );
 }
 
-export function RecordCell({ label, primary, actions, className = "", children }) {
+export function RecordCell({ label, primary, actions, amount = false, className = "", children }) {
   return (
     <td className={`pq-td ${className}`} role="cell" data-primary={primary || undefined} data-actions={actions || undefined}>
       {!primary && !actions && <span aria-hidden="true" className="pq-record-label sm:hidden">{label}</span>}
-      <div className="min-w-0">{children}</div>
+      <div className={`min-w-0 ${amount ? "pq-amount" : ""}`}>{children}</div>
     </td>
   );
 }

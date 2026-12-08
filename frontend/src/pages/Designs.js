@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Filter, X } from "lucide-react";
-import api, { fileUrl } from "../lib/api";
+import api from "../lib/api";
+import CakePhoto from "../components/CakePhoto";
 import { CategoryBadge, EmptyState, PageHeader } from "../components/ui-bits";
 
 export default function Designs() {
@@ -11,7 +12,6 @@ export default function Designs() {
   const [types, setTypes] = useState([]);
   const [filters, setFilters] = useState({ category: "", cake_type: "", flavor: "" });
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const navigate = useNavigate();
 
   useEffect(() => {
     api.get("/catalog/design-categories").then((r) => setDesignCats(r.data)).catch(() => {});
@@ -181,20 +181,12 @@ export default function Designs() {
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4" data-testid="designs-grid">
           {items.map((d) => (
-            <button
-              key={d.order_id}
-              onClick={() => navigate(`/orders/${d.order_id}`)}
-              data-testid={`design-${d.order_number}`}
-              className="group text-left pq-card overflow-hidden hover:border-[#D8A49B]/60 transition-colors"
-            >
-              <div className="aspect-[4/5] overflow-hidden bg-[#F5EFEA]">
-                <img
-                  src={fileUrl(d.image.storage_path)}
-                  alt={`${d.cake_type} cake — ${d.design_category || "custom"} design`}
-                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                />
-              </div>
-              <div className="p-2.5 sm:p-3.5">
+            <article key={d.order_id} data-testid={`design-${d.order_number}`}
+              className="relative pq-card p-2 text-left transition-colors hover:border-[#D8A49B]/60 sm:p-2.5">
+              <Link to={`/orders/${d.order_id}`} aria-label={`Open order ${d.order_number}, ${d.client_name}`}
+                className="absolute inset-0 z-10 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#8C6D62]" />
+              <CakePhoto path={d.image.storage_path} orderNumber={d.order_number} portrait className="z-20 block w-full" />
+              <div className="px-1.5 pt-2.5 pb-1.5 sm:px-2.5 sm:pt-3">
                 <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
                   <p className="text-sm font-medium text-[#2B1B17] sm:truncate sm:min-w-0">
                     {d.design_category || d.cake_type}
@@ -208,7 +200,7 @@ export default function Designs() {
                   {d.order_number} · {d.date_needed}
                 </p>
               </div>
-            </button>
+            </article>
           ))}
         </div>
       )}

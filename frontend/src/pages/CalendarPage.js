@@ -3,22 +3,17 @@ import { useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   addDays, addMonths, endOfMonth, endOfWeek, format, isSameMonth,
-  isToday, startOfMonth, startOfWeek,
+  parseISO, startOfMonth, startOfWeek,
 } from "date-fns";
 import api from "../lib/api";
-import { PageHeader, StatusBadge } from "../components/ui-bits";
-import { useAuth } from "../context/AuthContext";
+import { PageHeader, CAKE_CATEGORIES, cakeCategory } from "../components/ui-bits";
+import { todayInKampala } from "../lib/studio-date";
 
-const DOT = {
-  Confirmed: "bg-[#7A9B6E]", "Deposit Paid": "bg-[#7A9B6E]", "In Preparation": "bg-[#C98E56]",
-  Baking: "bg-[#C98E56]", Decorating: "bg-[#A67BA6]", Ready: "bg-[#A67BA6]",
-  Completed: "bg-[#B9ABA2]", Cancelled: "bg-[#D8A49B]", Inquiry: "bg-[#B9ABA2]",
-  "Deposit Pending": "bg-[#9E2A2B]", "Picked Up": "bg-[#B9ABA2]", Delivered: "bg-[#B9ABA2]",
-};
+const TODAY_OUTLINE = "ring-1 ring-inset ring-[#725247] bg-[#FBF7F3]";
 
 export default function CalendarPage() {
-  const { can } = useAuth();
-  const [cursor, setCursor] = useState(new Date());
+  const todayKey = todayInKampala();
+  const [cursor, setCursor] = useState(() => parseISO(todayInKampala()));
   const [view, setView] = useState("month");
   const [category, setCategory] = useState("");
   const [orders, setOrders] = useState([]);
@@ -58,20 +53,28 @@ export default function CalendarPage() {
     else setCursor(addDays(cursor, dir));
   };
 
-  /* ----------------------------------------------------------------
-     Full event pill — used on tablet+ inside month grid, and always
-     in week / day views
-  ---------------------------------------------------------------- */
-  const EventPill = ({ o }) => (
-    <button
-      onClick={() => navigate(`/orders/${o.id}`)}
-      data-testid={`cal-event-${o.order_number}`}
-      className="w-full min-h-11 sm:min-h-0 text-left flex items-center gap-1.5 rounded-md bg-white border border-[#EDE5DE] px-2 sm:px-1.5 py-1 hover:border-[#D8A49B] transition-colors"
-    >
-      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${DOT[o.status] || "bg-[#B9ABA2]"}`} />
-      <span className="min-w-0 text-xs sm:text-[10px] font-medium text-[#4A3B32] sm:truncate">{o.client_name} · {o.cake_type}</span>
-    </button>
-  );
+  const renderBooking = (order, fullDay = false) => {
+    const appearance = cakeCategory(order.category);
+    const bookingTime = order.time_needed || "Time pending";
+
+    return (
+      <button
+        key={order.id}
+        type="button"
+        onClick={() => navigate(`/orders/${order.id}`)}
+        title={`${order.client_name} · ${bookingTime}`}
+        aria-label={`${order.client_name}, ${bookingTime}, ${appearance.label}`}
+        data-testid={`cal-${fullDay ? "day-order" : "event"}-${order.order_number}`}
+        className={`flex w-full min-w-0 items-start gap-1.5 rounded-lg border text-left transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8C6D62] ${appearance.pill} ${fullDay ? "px-4 py-3" : "min-h-11 px-2 py-1.5 sm:min-h-0"}`}
+      >
+        <span aria-hidden="true" className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${appearance.dot}`} />
+        <span className="min-w-0 grow">
+          <span className={`block font-semibold ${fullDay ? "text-sm" : "truncate text-xs sm:text-[11px]"}`}>{order.client_name}</span>
+          <span className="block text-[11px] font-medium tabular-nums">{bookingTime}</span>
+        </span>
+      </button>
+    );
+  };
 
   return (
     <div data-testid="calendar-page">
@@ -123,7 +126,7 @@ export default function CalendarPage() {
           <ChevronRight size={16} />
         </button>
         <button
-          onClick={() => setCursor(new Date())}
+          onClick={() => setCursor(parseISO(todayInKampala()))}
           className="pq-btn-outline !py-2 !px-3 text-xs shrink-0"
           data-testid="calendar-today"
         >
@@ -155,40 +158,39 @@ export default function CalendarPage() {
               const key = format(d, "yyyy-MM-dd");
               const dayOrders = byDate[key] || [];
               const inMonth = isSameMonth(d, cursor);
-              const today = isToday(d);
+              const today = key === todayKey;
               return (
                 <div
                   key={key}
                   className={`relative min-w-0 sm:min-h-[104px] border-b border-r border-[#F2EAE1] sm:p-1.5 ${
                     !inMonth ? "bg-[#FAF8F5]" : ""
-                  } ${today ? "bg-[#FDF6F0]" : ""}`}
+                  } ${today ? TODAY_OUTLINE : ""}`}
                   data-testid={`cal-day-${key}`}
                 >
                   <button
                     type="button"
                     className="flex min-h-14 w-full flex-col items-center gap-1 px-0.5 py-2 sm:hidden"
+                    aria-current={today ? "date" : undefined}
                     aria-label={`${format(d, "EEEE, MMMM d")}, ${dayOrders.length} ${dayOrders.length === 1 ? "order" : "orders"}`}
                     onClick={() => { setCursor(d); setView("day"); }}
                   >
-                    <span className={`text-xs font-semibold ${today ? "text-[#9E2A2B]" : inMonth ? "text-[#4A3B32]" : "text-[#8C7A70]"}`}>
+                    <span className={`text-xs font-semibold ${today ? "text-[#2B1B17]" : inMonth ? "text-[#4A3B32]" : "text-[#8C7A70]"}`}>
                       {format(d, "d")}
                     </span>
                     <span aria-hidden="true" className="flex flex-wrap items-center justify-center gap-0.5">
                       {dayOrders.slice(0, 3).map((o) => (
-                        <span key={o.id} className={`h-1.5 w-1.5 rounded-full ${DOT[o.status] || "bg-[#B9ABA2]"}`} />
+                        <span key={o.id} className={`h-1.5 w-1.5 rounded-full ${cakeCategory(o.category).dot}`} />
                       ))}
                       {dayOrders.length > 3 && <span className="text-[9px] text-[#78665E]">+{dayOrders.length - 3}</span>}
                     </span>
                   </button>
-                  <p className={`hidden px-1 mb-1 text-[11px] font-semibold sm:block ${today ? "text-[#9E2A2B]" : inMonth ? "text-[#4A3B32]" : "text-[#C9B8AE]"}`}>
+                  <p className={`hidden px-1 mb-1 text-[11px] font-semibold sm:block ${today ? "text-[#2B1B17]" : inMonth ? "text-[#4A3B32]" : "text-[#C9B8AE]"}`}>
                     {format(d, "d")}
                   </p>
 
                   {/* Tablet+: show full pills */}
                   <div className="hidden sm:block space-y-1">
-                    {dayOrders.slice(0, 3).map((o) => (
-                      <EventPill key={o.id} o={o} />
-                    ))}
+                    {dayOrders.slice(0, 3).map((order) => renderBooking(order))}
                     {dayOrders.length > 3 && (
                       <p className="text-[10px] text-[#B76E60] px-1">
                         +{dayOrders.length - 3} more
@@ -212,12 +214,12 @@ export default function CalendarPage() {
               <div
                 key={key}
                 className={`pq-card min-w-0 p-3 sm:min-h-[160px] ${
-                  isToday(d) ? "ring-1 ring-[#C98E56]" : ""
+                  key === todayKey ? TODAY_OUTLINE : ""
                 }`}
               >
                 <p
                   className={`text-xs font-bold mb-2 ${
-                    isToday(d) ? "text-[#9E2A2B]" : "text-[#4A3B32]"
+                    key === todayKey ? "text-[#2B1B17]" : "text-[#4A3B32]"
                   }`}
                 >
                   {format(d, "EEE d")}
@@ -226,7 +228,7 @@ export default function CalendarPage() {
                   {dayOrders.length === 0 ? (
                     <p className="text-[10px] text-[#C9B8AE]">—</p>
                   ) : (
-                    dayOrders.map((o) => <EventPill key={o.id} o={o} />)
+                    dayOrders.map((order) => renderBooking(order))
                   )}
                 </div>
               </div>
@@ -237,46 +239,20 @@ export default function CalendarPage() {
 
       {/* ================= DAY VIEW ================= */}
       {view === "day" && (
-        <div className="pq-card divide-y divide-[#F2EAE1]" data-testid="calendar-day-view">
+        <div className={`pq-card space-y-2 p-3 sm:p-4 ${format(cursor, "yyyy-MM-dd") === todayKey ? TODAY_OUTLINE : ""}`} data-testid="calendar-day-view">
           {(byDate[format(cursor, "yyyy-MM-dd")] || []).length === 0 ? (
-            <p className="p-8 text-sm text-[#B9ABA2] text-center">
-              No cakes needed on this day.
-            </p>
+            <p className="p-8 text-sm text-[#78665E] text-center">No cakes needed on this day.</p>
           ) : (
-            (byDate[format(cursor, "yyyy-MM-dd")] || []).map((o) => (
-              <button
-                key={o.id}
-                onClick={() => navigate(`/orders/${o.id}`)}
-                className="w-full flex flex-col items-start sm:flex-row sm:items-center sm:justify-between gap-2 px-4 sm:px-5 py-4 hover:bg-[#FDFBF7] text-left"
-                data-testid={`cal-day-order-${o.order_number}`}
-              >
-                <div className="min-w-0">
-                  <p className="font-medium text-sm text-[#2B1B17]">
-                    {o.order_number} — {o.client_name}
-                  </p>
-                  <p className="text-xs text-[#78665E] mt-0.5">
-                    {o.cake_type} · {o.flavor} · {o.size} · {o.time_needed || "any time"} · {o.fulfillment}
-                  </p>
-                </div>
-                <StatusBadge s={o.status} />
-              </button>
-            ))
+            byDate[format(cursor, "yyyy-MM-dd")].map((order) => renderBooking(order, true))
           )}
         </div>
       )}
 
-      {/* ================= LEGEND ================= */}
-      <div className="flex flex-wrap gap-x-4 gap-y-2 mt-5" data-testid="calendar-legend">
-        {[
-          ["Upcoming / Confirmed", "bg-[#7A9B6E]"],
-          ["In preparation / Baking", "bg-[#C98E56]"],
-          ["Ready / Decorating", "bg-[#A67BA6]"],
-          ["Payment pending", "bg-[#9E2A2B]"],
-          ["Completed / Cancelled", "bg-[#B9ABA2]"],
-        ].filter(([l]) => l !== "Payment pending" || can("viewFinancials")).map(([l, c]) => (
-          <span key={l} className="flex items-center gap-1.5 text-[11px] text-[#78665E]">
-            <span className={`w-2 h-2 rounded-full ${c}`} />
-            {l}
+      <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2" data-testid="calendar-legend">
+        {Object.values(CAKE_CATEGORIES).map(({ label, dot }) => (
+          <span key={label} className="flex items-center gap-1.5 text-xs text-[#78665E]">
+            <span aria-hidden="true" className={`h-2 w-2 rounded-full ${dot}`} />
+            {label}
           </span>
         ))}
       </div>

@@ -295,9 +295,9 @@ export default function OrderDetail() {
           {can("viewFinancials") && <section className="pq-card p-4 sm:p-6" data-testid="payment-summary-section">
             <p className="pq-eyebrow mb-4">Payment Summary</p>
             <div className="space-y-2.5 mb-5">
-              <div className="flex justify-between text-sm"><span className="text-[#78665E]">Total price</span><span className="font-medium text-[#2B1B17]" data-testid="order-total">{money(order.total_price)}</span></div>
-              <div className="flex justify-between text-sm"><span className="text-[#78665E]">Total paid</span><span className="font-medium text-[#2E5A2A]" data-testid="order-paid">{money(order.total_paid)}</span></div>
-              <div className="flex justify-between text-sm pt-2.5 border-t border-[#F2EAE1]"><span className="text-[#78665E]">Balance</span><span className="font-serif text-xl text-[#9E2A2B]" data-testid="order-balance">{money(order.balance)}</span></div>
+              <div className="flex justify-between gap-3 text-sm"><span className="text-[#78665E]">Total price</span><span className="pq-amount font-medium text-[#2B1B17]" data-testid="order-total">{money(order.total_price)}</span></div>
+              <div className="flex justify-between gap-3 text-sm"><span className="text-[#78665E]">Total paid</span><span className="pq-amount font-medium text-[#2E5A2A]" data-testid="order-paid">{money(order.total_paid)}</span></div>
+              <div className={`flex items-baseline justify-between gap-3 rounded-lg px-3 py-2.5 text-sm ${Number(order.balance) > 0 ? "bg-[#FBF2F0]" : "bg-[#F5EFEA]"}`}><span className="font-medium text-[#5A483E]">Outstanding balance</span><span className={`pq-amount text-base ${Number(order.balance) > 0 ? "pq-balance" : "font-semibold text-[#2B1B17]"}`} data-testid="order-balance">{money(order.balance)}</span></div>
               <div className="pt-1"><PayBadge s={order.payment_status} testid="order-payment-status" /></div>
             </div>
             <p className="pq-eyebrow mb-3">Payment History</p>
@@ -312,7 +312,7 @@ export default function OrderDetail() {
                       <p className="text-xs text-[#78665E]">{p.method}{p.notes ? ` · ${p.notes}` : ""}{p.reference ? ` · Ref ${p.reference}` : ""}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-medium text-[#2B1B17]">{money(p.amount)}</span>
+                      <span className="pq-amount font-medium text-[#2B1B17]">{money(p.amount)}</span>
                       <Link to={`/receipts/${p.receipt_id}`} className="text-xs text-[#B76E60] hover:underline" data-testid={`receipt-link-${p.id}`}>Receipt</Link>
                     </div>
                   </div>

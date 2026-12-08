@@ -243,7 +243,7 @@ export default function FinanceDashboard({ mode = "expenses" }) {
                 {(isExpenses
                   ? ["Date", "Expense ID", "Recipient", "Category", "Description", "Amount", "Method", "Related payment", "Recorded by", "Actions"]
                   : ["Date", "Deposit ID", "Source / client", "Order / receipt / payment ref.", "Original amount", "Deposited amount", "Bank account", "Transaction ref.", "Recorded by", "Actions"]
-                ).map((heading) => <th key={heading} scope="col" role="columnheader" className="pq-th">{heading}</th>)}
+                ).map((heading) => <th key={heading} scope="col" role="columnheader" className={`pq-th ${/amount/i.test(heading) ? "pq-amount" : ""}`}>{heading}</th>)}
               </tr>
             </thead>
             <tbody role="rowgroup" className="divide-y divide-[#F2EAE1]">
@@ -258,7 +258,7 @@ export default function FinanceDashboard({ mode = "expenses" }) {
                         <RecordCell label="Recipient">{item.recipient}</RecordCell>
                         <RecordCell label="Category">{item.category}</RecordCell>
                         <RecordCell label="Description" className="max-w-[240px] whitespace-normal">{item.description}</RecordCell>
-                        <RecordCell label="Amount" className="font-semibold">{money(item.amount)}</RecordCell>
+                        <RecordCell amount label="Amount" className="font-semibold">{money(item.amount)}</RecordCell>
                         <RecordCell label="Method">{item.method}</RecordCell>
                         <RecordCell label="Related payment">{item.payment_id ? linkedPayment?.client_name || "Linked payment" : "—"}</RecordCell>
                       </>
@@ -274,8 +274,8 @@ export default function FinanceDashboard({ mode = "expenses" }) {
                             </>
                           ) : "—"}
                         </RecordCell>
-                        <RecordCell label="Original amount">{item.payment_id ? money(linkedPayment?.amount) : "—"}</RecordCell>
-                        <RecordCell label="Deposited amount" className="font-semibold">{money(item.amount)}</RecordCell>
+                        <RecordCell amount label="Original amount">{item.payment_id ? money(linkedPayment?.amount) : "—"}</RecordCell>
+                        <RecordCell amount label="Deposited amount" className="font-semibold">{money(item.amount)}</RecordCell>
                         <RecordCell label="Bank account">{item.bank_account}</RecordCell>
                         <RecordCell label="Transaction ref.">{item.reference || "—"}</RecordCell>
                       </>

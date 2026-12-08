@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { CalendarDays, MessageSquare, Plus, UserPlus, Banknote } from "lucide-react";
-import api, { fileUrl, money } from "../lib/api";
+import api, { money } from "../lib/api";
+import CakePhoto from "../components/CakePhoto";
 import { useAuth } from "../context/AuthContext";
 import { CategoryBadge, EmptyState, PayBadge, StatCard, StatusBadge, UrgencyPill } from "../components/ui-bits";
 
 export default function Dashboard() {
   const [data, setData] = useState(null);
-  const navigate = useNavigate();
   const { can } = useAuth();
   const showMoney = can("viewFinancials");
 
@@ -45,7 +45,7 @@ const stats = showMoney ? [
     { label: "Upcoming Cakes", value: s.upcoming_cakes, testid: "stat-upcoming-cakes" },
     { label: "Pending Payments", value: s.pending_payments, testid: "stat-pending-payments" },
     { label: "Total Revenue", value: money(s.total_revenue), testid: "stat-total-revenue" },
-    { label: "Outstanding Balance", value: money(s.outstanding_balance), testid: "stat-outstanding-balance" },
+    { label: "Outstanding Balance", value: money(s.outstanding_balance), attention: Number(s.outstanding_balance) > 0, testid: "stat-outstanding-balance" },
     { label: "Orders This Month", value: s.orders_this_month, testid: "stat-orders-this-month" },
     { label: "Completed Orders", value: s.completed_orders, testid: "stat-completed-orders" },
   ] : [
@@ -106,20 +106,14 @@ const stats = showMoney ? [
         ) : (
           <div className="pq-card divide-y divide-[#F2EAE1]" data-testid="dashboard-upcoming-list">
             {upcoming.map((o) => (
-              <button
+              <div
                 key={o.id}
-                type="button"
-                onClick={() => navigate(`/orders/${o.id}`)}
                 data-testid={`upcoming-order-${o.order_number}`}
-                className="grid w-full grid-cols-[2.75rem_minmax(0,1fr)_auto] items-start gap-2 px-3 py-[1.125rem] text-left transition-colors hover:bg-[#FDFBF7] focus-visible:-outline-offset-2 min-[375px]:grid-cols-[3.25rem_minmax(0,1fr)_auto] min-[375px]:gap-3 sm:grid-cols-[3.5rem_minmax(0,1fr)_6rem_6.75rem] sm:items-center sm:gap-4 sm:px-5 sm:py-4 md:grid-cols-[3.5rem_minmax(0,1fr)_6rem_7.5rem_6.75rem]"
+                className="relative grid w-full grid-cols-[2.75rem_minmax(0,1fr)_auto] items-start gap-2 px-3 py-[1.125rem] text-left transition-colors hover:bg-[#FDFBF7] min-[375px]:grid-cols-[3.25rem_minmax(0,1fr)_auto] min-[375px]:gap-3 sm:grid-cols-[3.5rem_minmax(0,1fr)_6rem_6.75rem] sm:items-center sm:gap-4 sm:px-5 sm:py-4 md:grid-cols-[3.5rem_minmax(0,1fr)_6rem_7.5rem_6.75rem]"
               >
-                <div className="aspect-square w-full overflow-hidden rounded-xl border border-[#EDE5DE] bg-[#F5EFEA] sm:rounded-lg">
-                  {o.final_image ? (
-                    <img src={fileUrl(o.final_image)} alt={`${o.cake_type} cake design`} className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center font-serif text-lg text-[#C9B8AE]">PQ</div>
-                  )}
-                </div>
+                <Link to={`/orders/${o.id}`} aria-label={`Open order ${o.order_number}, ${o.client_name}`}
+                  className="absolute inset-0 z-10 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#8C6D62]" />
+                <CakePhoto path={o.final_image} orderNumber={o.order_number} className={`w-full ${o.final_image ? "z-20" : ""}`} />
 
                 <div className="contents sm:block sm:min-w-0">
                   <div className="col-start-2 row-start-1 min-w-0 sm:flex sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1">
@@ -143,7 +137,7 @@ const stats = showMoney ? [
 
                 <div className="hidden text-right sm:block">
                   <time dateTime={o.date_needed} className="text-sm font-medium text-[#2B1B17]">{o.date_needed}</time>
-                  <p className="text-xs text-[#78665E]">{o.time_needed || "—"}</p>
+                  <p className="text-xs font-semibold tabular-nums text-[#4A3B32]">{o.time_needed || "—"}</p>
                 </div>
                 <div className="hidden flex-col items-end gap-1.5 md:flex">
                   <StatusBadge s={o.status} />
@@ -152,7 +146,7 @@ const stats = showMoney ? [
                 <div className="hidden justify-end text-right sm:flex">
                   <UrgencyPill dateNeeded={o.date_needed} testid={`urgency-${o.order_number}`} />
                 </div>
-              </button>
+              </div>
             ))}
           </div>
         )}

@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Plus, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
-import api, { fileUrl, fmtErr, money } from "../lib/api";
+import api, { fmtErr, money } from "../lib/api";
 import { todayInKampala } from "../lib/studio-date";
+import CakePhoto from "../components/CakePhoto";
 import { useAuth } from "../context/AuthContext";
 import { CategoryBadge, EmptyState, PageHeader, PayBadge, StatusBadge, UrgencyPill } from "../components/ui-bits";
 
@@ -382,47 +383,41 @@ export default function Orders() {
           <div className="sm:hidden space-y-3" data-testid="orders-list-mobile">
             {data.items.map((o) => (
               <div key={o.id} className="pq-card p-4 hover:border-[#D8A49B]/60 transition-colors" data-testid={`order-card-${o.order_number}`}>
-                <button
-                  type="button"
-                  onClick={() => navigate(`/orders/${o.id}`)}
-                  className="w-full text-left"
-                  aria-label={`Open order ${o.order_number}`}
-                >
+                <div className="relative w-full text-left">
+                  <Link to={`/orders/${o.id}`} aria-label={`Open order ${o.order_number}, ${o.client_name}`}
+                    className="absolute inset-0 z-10 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#8C6D62]" />
                   <div className="flex items-start gap-3">
-                    <div className="w-12 h-12 rounded-md bg-[#F5EFEA] overflow-hidden border border-[#EDE5DE] shrink-0">
-                      {o.final_image && (
-                        <img src={fileUrl(o.final_image)} alt="" className="w-full h-full object-cover" />
-                      )}
-                    </div>
+                    <CakePhoto path={o.final_image} orderNumber={o.order_number} className={`w-12 ${o.final_image ? "z-20" : ""}`} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
-                        <p className="font-semibold text-sm text-[#2B1B17]">{o.order_number}</p>
+                        <p className="text-xs font-semibold tabular-nums text-[#78665E]">{o.order_number}</p>
                         <StatusBadge s={o.status} />
                       </div>
-                      <p className="text-sm text-[#4A3B32] mt-1">{o.client_name}</p>
+                      <p className="mt-1 text-base font-semibold leading-snug tracking-tight text-[#2B1B17]">{o.client_name}</p>
                       <p className="text-xs text-[#78665E] mt-0.5">
-                        {o.cake_type} · {o.flavor} · {o.size}
+                        {[o.cake_type, o.flavor, o.size].filter(Boolean).join(" · ")}
                       </p>
                     </div>
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-3 border-t border-[#F2EAE1]">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs text-[#78665E]">{o.date_needed}</span>
+                      <time dateTime={o.date_needed} className="text-xs text-[#78665E]">{o.date_needed}</time>
+                      {o.time_needed && <span className="text-xs font-semibold tabular-nums text-[#4A3B32]">{o.time_needed}</span>}
                       <UrgencyPill dateNeeded={o.date_needed} />
                     </div>
                     {showMoney && <PayBadge s={o.payment_status} />}
                   </div>
 
-                  {showMoney && <div className="grid grid-cols-2 gap-2 mt-2 text-xs">
+                  {showMoney && <div className="grid grid-cols-2 gap-2 mt-3 text-right text-xs">
                     <span className="text-[#78665E]">
-                      Total <span className="block mt-0.5 font-medium text-[#2B1B17]">{money(o.total_price)}</span>
+                      Total <span className="pq-amount block mt-0.5 font-medium text-[#2B1B17]">{money(o.total_price)}</span>
                     </span>
                     <span className="text-[#78665E]">
-                      Balance <span className="block mt-0.5 font-medium text-[#9E2A2B]">{money(o.balance)}</span>
+                      Balance <span className={`pq-amount block mt-0.5 ${Number(o.balance) > 0 ? "pq-balance" : "text-[#4A3B32]"}`}>{money(o.balance)}</span>
                     </span>
                   </div>}
-                </button>
+                </div>
                 {can("deleteOrders") && (
                   <div className="flex justify-end mt-3 pt-3 border-t border-[#F2EAE1]">
                     <button
@@ -451,8 +446,8 @@ export default function Orders() {
                   <th className="pq-th">Category</th>
                   <th className="pq-th">Cake</th>
                   <th className="pq-th">Needed</th>
-                  {showMoney && <th className="pq-th">Total</th>}
-                  {showMoney && <th className="pq-th">Balance</th>}
+                  {showMoney && <th className="pq-th pq-amount">Total</th>}
+                  {showMoney && <th className="pq-th pq-amount">Balance</th>}
                   {showMoney && <th className="pq-th">Payment</th>}
                   <th className="pq-th">Status</th>
                   <th className="pq-th"></th>
@@ -462,31 +457,29 @@ export default function Orders() {
                 {data.items.map((o) => (
                   <tr
                     key={o.id}
-                    onClick={() => navigate(`/orders/${o.id}`)}
+                    onClick={(event) => {
+                      if (event.currentTarget.contains(event.target) && !event.target.closest("button, a")) navigate(`/orders/${o.id}`);
+                    }}
                     className="hover:bg-[#FDFBF7] cursor-pointer transition-colors"
                     data-testid={`order-row-${o.order_number}`}
                   >
                     <td className="pq-td">
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-md bg-[#F5EFEA] overflow-hidden border border-[#EDE5DE] shrink-0">
-                          {o.final_image && (
-                            <img src={fileUrl(o.final_image)} alt="" className="w-full h-full object-cover" />
-                          )}
-                        </div>
-                        <span className="font-semibold text-[#2B1B17]">{o.order_number}</span>
+                        <CakePhoto path={o.final_image} orderNumber={o.order_number} className="w-10" />
+                        <Link to={`/orders/${o.id}`} className="font-semibold text-[#2B1B17] hover:underline">{o.order_number}</Link>
                       </div>
                     </td>
-                    <td className="pq-td">{o.client_name}</td>
+                    <td className="pq-td font-semibold">{o.client_name}</td>
                     <td className="pq-td"><CategoryBadge category={o.category} /></td>
-                    <td className="pq-td">{o.cake_type} · {o.flavor} · {o.size}</td>
+                    <td className="pq-td">{[o.cake_type, o.flavor, o.size].filter(Boolean).join(" · ")}</td>
                     <td className="pq-td">
                       <div className="flex items-center gap-2">
-                        <span>{o.date_needed}</span>
+                        <span><time dateTime={o.date_needed}>{o.date_needed}</time>{o.time_needed && <strong className="block text-xs font-semibold tabular-nums">{o.time_needed}</strong>}</span>
                         <UrgencyPill dateNeeded={o.date_needed} />
                       </div>
                     </td>
-                    {showMoney && <td className="pq-td font-medium text-[#2B1B17]">{money(o.total_price)}</td>}
-                    {showMoney && <td className="pq-td" data-testid={`balance-${o.order_number}`}>{money(o.balance)}</td>}
+                    {showMoney && <td className="pq-td pq-amount font-medium text-[#2B1B17]">{money(o.total_price)}</td>}
+                    {showMoney && <td className={`pq-td pq-amount ${Number(o.balance) > 0 ? "pq-balance" : ""}`} data-testid={`balance-${o.order_number}`}>{money(o.balance)}</td>}
                     {showMoney && <td className="pq-td"><PayBadge s={o.payment_status} /></td>}
                     <td className="pq-td"><StatusBadge s={o.status} /></td>
                     <td className="pq-td">

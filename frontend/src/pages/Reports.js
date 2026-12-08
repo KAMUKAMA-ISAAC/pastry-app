@@ -87,7 +87,7 @@ export default function Reports() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-8">
         {showMoney && <StatCard label="Total Sales" value={money(r.total_sales)} testid="report-total-sales" />}
         {showMoney && <StatCard label="Payments Received" value={money(r.payments_received)} testid="report-payments-received" />}
-        {showMoney && <StatCard label="Outstanding Balances" value={money(r.outstanding)} testid="report-outstanding" />}
+        {showMoney && <StatCard label="Outstanding Balances" value={money(r.outstanding)} attention={Number(r.outstanding) > 0} testid="report-outstanding" />}
         <StatCard label="Avg Feedback Rating" value={r.feedback.avg_rating ? `${r.feedback.avg_rating} / 5` : "—"} testid="report-avg-rating" />
         <StatCard label="Total Orders" value={r.total_orders} testid="report-total-orders" />
         <StatCard label="Completed" value={r.completed_orders} testid="report-completed" />

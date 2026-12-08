@@ -206,7 +206,7 @@ export default function ClientDetail() {
                       </span>
                       <span className="text-[#78665E]">
                         Balance{" "}
-                        <span className="font-medium text-[#9E2A2B]">
+                        <span className={Number(o.total_price || 0) > Number(o.total_paid || 0) ? "pq-balance" : "text-[#4A3B32]"}>
                           {money((o.total_price || 0) - (o.total_paid || 0))}
                         </span>
                       </span>
@@ -223,9 +223,9 @@ export default function ClientDetail() {
                       <th className="pq-th">Order</th>
                       <th className="pq-th">Cake</th>
                       <th className="pq-th">Needed</th>
-                      {showMoney && <th className="pq-th">Total</th>}
-                      {showMoney && <th className="pq-th">Paid</th>}
-                      {showMoney && <th className="pq-th">Balance</th>}
+                      {showMoney && <th className="pq-th pq-amount">Total</th>}
+                      {showMoney && <th className="pq-th pq-amount">Paid</th>}
+                      {showMoney && <th className="pq-th pq-amount">Balance</th>}
                       <th className="pq-th">Status</th>
                     </tr>
                   </thead>
@@ -245,8 +245,8 @@ export default function ClientDetail() {
                         </td>
                         <td className="pq-td">{o.cake_type} · {o.flavor} · {o.size}</td>
                         <td className="pq-td">{o.date_needed}</td>
-                        {showMoney && <td className="pq-td">{money(o.total_price)}</td>}
-                        {showMoney && <td className="pq-td">{money(o.total_paid)}</td>}
+                        {showMoney && <td className="pq-td pq-amount">{money(o.total_price)}</td>}
+                        {showMoney && <td className="pq-td pq-amount">{money(o.total_paid)}</td>}
                         {showMoney && <td className="pq-td">{money((o.total_price || 0) - (o.total_paid || 0))}</td>}
                         <td className="pq-td">
                           <div className="flex gap-1.5">

@@ -76,7 +76,7 @@ export default function Payments() {
         <div className="pq-card overflow-x-auto" data-testid="payments-table">
           <table role="table" className="pq-record-table w-full">
             <thead role="rowgroup" className="border-b border-[#EDE5DE] bg-[#FDFBF7]">
-              <tr role="row"><th scope="col" role="columnheader" className="pq-th">Date</th><th scope="col" role="columnheader" className="pq-th">Order</th><th scope="col" role="columnheader" className="pq-th">Client</th><th scope="col" role="columnheader" className="pq-th">Amount</th><th scope="col" role="columnheader" className="pq-th">Method</th><th scope="col" role="columnheader" className="pq-th">Reference</th><th scope="col" role="columnheader" className="pq-th">Notes</th><th scope="col" role="columnheader" className="pq-th">Recorded by</th><th scope="col" role="columnheader" className="pq-th">Receipt</th><th scope="col" role="columnheader" className="pq-th">Action</th></tr>
+              <tr role="row"><th scope="col" role="columnheader" className="pq-th">Date</th><th scope="col" role="columnheader" className="pq-th">Order</th><th scope="col" role="columnheader" className="pq-th">Client</th><th scope="col" role="columnheader" className="pq-th pq-amount">Amount</th><th scope="col" role="columnheader" className="pq-th">Method</th><th scope="col" role="columnheader" className="pq-th">Reference</th><th scope="col" role="columnheader" className="pq-th">Notes</th><th scope="col" role="columnheader" className="pq-th">Recorded by</th><th scope="col" role="columnheader" className="pq-th">Receipt</th><th scope="col" role="columnheader" className="pq-th">Action</th></tr>
             </thead>
             <tbody role="rowgroup" className="divide-y divide-[#F2EAE1]">
               {data.items.map((p) => (
@@ -86,7 +86,7 @@ export default function Payments() {
                     <button onClick={() => navigate(`/orders/${p.order_id}`)} className="font-semibold text-[#B76E60] hover:underline" data-testid={`payment-order-${p.id}`}>{p.order_number}</button>
                   </RecordCell>
                   <RecordCell label="Client">{p.client_name}</RecordCell>
-                  <RecordCell primary className="font-medium text-[#2B1B17]">{money(p.amount)}</RecordCell>
+                  <RecordCell amount label="Amount" className="font-semibold text-[#2B1B17]">{money(p.amount)}</RecordCell>
                   <RecordCell label="Method">{p.method}</RecordCell>
                   <RecordCell label="Reference">{p.reference || "—"}</RecordCell>
                   <RecordCell label="Notes">{p.notes || "—"}</RecordCell>

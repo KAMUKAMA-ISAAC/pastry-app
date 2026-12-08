@@ -23,7 +23,7 @@ export default function Receipts() {
         <div className="pq-card overflow-x-auto" data-testid="receipts-table">
           <table role="table" className="pq-record-table w-full">
             <thead role="rowgroup" className="border-b border-[#EDE5DE] bg-[#FDFBF7]">
-              <tr role="row"><th scope="col" role="columnheader" className="pq-th">Receipt</th><th scope="col" role="columnheader" className="pq-th">Date</th><th scope="col" role="columnheader" className="pq-th">Client</th><th scope="col" role="columnheader" className="pq-th">Order</th><th scope="col" role="columnheader" className="pq-th">Amount</th><th scope="col" role="columnheader" className="pq-th"></th></tr>
+              <tr role="row"><th scope="col" role="columnheader" className="pq-th">Receipt</th><th scope="col" role="columnheader" className="pq-th">Date</th><th scope="col" role="columnheader" className="pq-th">Client</th><th scope="col" role="columnheader" className="pq-th">Order</th><th scope="col" role="columnheader" className="pq-th pq-amount">Amount</th><th scope="col" role="columnheader" className="pq-th"></th></tr>
             </thead>
             <tbody role="rowgroup" className="divide-y divide-[#F2EAE1]">
               {items.map((r) => (
@@ -32,7 +32,7 @@ export default function Receipts() {
                   <RecordCell label="Date">{r.created_at?.slice(0, 10)}</RecordCell>
                   <RecordCell label="Client">{r.client_name}</RecordCell>
                   <RecordCell label="Order">{r.order_number}</RecordCell>
-                  <RecordCell label="Amount" className="font-medium">{money(r.amount)}</RecordCell>
+                  <RecordCell amount label="Amount" className="font-semibold">{money(r.amount)}</RecordCell>
                   <RecordCell actions className="text-[#B76E60] text-xs font-semibold"><Link to={`/receipts/${r.id}`} onClick={(event) => event.stopPropagation()}>View receipt</Link></RecordCell>
                 </tr>
               ))}

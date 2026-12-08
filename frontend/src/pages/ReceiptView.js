@@ -156,7 +156,7 @@ export default function ReceiptView() {
         .receipt-amounts{border:1px solid #eee4dc;padding:8px 18px;background:#fdfbf9}
         .receipt-amount-row{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:12px 0;border-bottom:1px solid #eee6df;font-size:12px;color:#6f5e54}
         .receipt-amount-row:last-child{border-bottom:0}
-        .receipt-amount-row strong{color:#38271f;font-size:12px;font-weight:600;text-align:right}
+        .receipt-amount-row strong{color:#38271f;font-size:12px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
         .receipt-amount-prominent{color:#39261f;font-weight:600}
         .receipt-amount-prominent strong{font-size:14px;color:#2b1917}
         .receipt-note{margin-top:20px;padding:12px 15px;border-left:2px solid #b98270;background:#fdfbf9}
