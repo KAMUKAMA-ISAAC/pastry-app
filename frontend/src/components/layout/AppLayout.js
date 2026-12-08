@@ -107,7 +107,7 @@ export default function AppLayout() {
       </aside>
 
       <div className="min-w-0 lg:pl-64">
-        <header className="pq-studio-header sticky top-0 z-40 bg-[#FAF8F5] border-b border-[#EDE5DE]">
+        <header className="pq-studio-header sticky top-0 z-40 border-b border-[#EDE5DE]">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-2 py-2 sm:gap-3 sm:py-3.5">
             <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
               <Dialog.Trigger asChild>

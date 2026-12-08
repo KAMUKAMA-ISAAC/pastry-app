@@ -111,7 +111,7 @@ const stats = showMoney ? [
                 type="button"
                 onClick={() => navigate(`/orders/${o.id}`)}
                 data-testid={`upcoming-order-${o.order_number}`}
-                className="grid w-full grid-cols-[2.25rem_minmax(0,1fr)_auto] items-start gap-2 px-3 py-4 text-left transition-colors hover:bg-[#FDFBF7] focus-visible:-outline-offset-2 min-[375px]:grid-cols-[2.75rem_minmax(0,1fr)_auto] min-[375px]:gap-3 sm:grid-cols-[3.5rem_minmax(0,1fr)_6rem_6.75rem] sm:items-center sm:gap-4 sm:px-5 md:grid-cols-[3.5rem_minmax(0,1fr)_6rem_7.5rem_6.75rem]"
+                className="grid w-full grid-cols-[2.25rem_minmax(0,1fr)_auto] items-start gap-2 px-3 py-[1.125rem] text-left transition-colors hover:bg-[#FDFBF7] focus-visible:-outline-offset-2 min-[375px]:grid-cols-[2.75rem_minmax(0,1fr)_auto] min-[375px]:gap-3 sm:grid-cols-[3.5rem_minmax(0,1fr)_6rem_6.75rem] sm:items-center sm:gap-4 sm:px-5 sm:py-4 md:grid-cols-[3.5rem_minmax(0,1fr)_6rem_7.5rem_6.75rem]"
               >
                 <div className="aspect-square w-full overflow-hidden rounded-lg border border-[#EDE5DE] bg-[#F5EFEA]">
                   {o.final_image ? (
@@ -123,14 +123,14 @@ const stats = showMoney ? [
 
                 <div className="contents sm:block sm:min-w-0">
                   <div className="col-start-2 row-start-1 min-w-0 sm:flex sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1">
-                    <p className="text-sm font-medium text-[#2B1B17]">{o.client_name}</p>
+                    <p className="text-[15px] font-semibold leading-snug text-[#2B1B17] sm:text-sm sm:font-medium">{o.client_name}</p>
                     <div className="hidden sm:block"><CategoryBadge category={o.category} /></div>
                   </div>
                   <div className="col-span-2 col-start-2 row-start-2 min-w-0 sm:mt-1">
                     <p className="text-xs leading-relaxed text-[#78665E]">
                       {o.cake_type} · {o.flavor} · {o.size} · {o.fulfillment === "delivery" ? "Delivery" : "Pickup"}
                     </p>
-                    <p className="mt-1 text-xs text-[#78665E] sm:hidden">
+                    <p className="mt-1.5 text-xs tabular-nums text-[#78665E] sm:hidden">
                       <time dateTime={o.date_needed}>{o.date_needed}</time>{o.time_needed && ` · ${o.time_needed}`}
                     </p>
                   </div>

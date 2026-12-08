@@ -113,6 +113,9 @@
 
 .pq-studio-header {
     padding-top: env(safe-area-inset-top);
+    background-color: #FAF8F5;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
 }
 
 .pq-studio-main {

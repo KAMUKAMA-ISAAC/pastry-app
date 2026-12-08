@@ -2,7 +2,7 @@
 // Minimal, hand-written service worker (no build-time injection).
 // Strategy:
 //  - Never cache API calls (/api/*) — always go to the network.
-//  - App shell (HTML) — network-first, falling back to cache when offline.
+//  - App shell and manifest — network-first, falling back to cache when offline.
 //  - Static assets (JS/CSS/images/fonts) — cache-first, refreshed in the background.
 
 const CACHE_NAME = "pastry-quin-v1";
@@ -46,17 +46,19 @@ self.addEventListener("fetch", (event) => {
   // Cross-origin requests (fonts, analytics, etc.) — just let the browser handle them.
   if (url.origin !== self.location.origin) return;
 
-  // Navigations (SPA routes): network-first, fall back to cached shell offline.
-  if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", copy));
-          return response;
-        })
-        .catch(() => caches.match("/index.html")),
-    );
+  // Validate the current app shell and Home Screen appearance before using a cached copy.
+  const shellKey = request.mode === "navigate"
+    ? "/index.html"
+    : url.pathname === "/manifest.json" ? "/manifest.json" : null;
+  if (shellKey) {
+    const current = fetch(request, { cache: "no-cache" });
+    event.waitUntil(current.then((response) => {
+      if (response.ok) {
+        const copy = response.clone();
+        return caches.open(CACHE_NAME).then((cache) => cache.put(shellKey, copy));
+      }
+    }).catch(() => {}));
+    event.respondWith(current.catch(() => caches.match(shellKey)));
     return;
   }
 
