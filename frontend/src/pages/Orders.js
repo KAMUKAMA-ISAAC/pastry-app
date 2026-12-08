@@ -55,10 +55,9 @@ export default function Orders() {
   const get = (k) => params.get(k) || "";
   const explicitView = get("view");
   const archived = ["true", "1"].includes(get("archived"));
-  const defaultView = showMoney ? "upcoming" : "all";
   const view = explicitView === "all" || explicitView === "upcoming"
     ? explicitView
-    : archived ? "archived" : defaultView;
+    : archived ? "archived" : "upcoming";
   const query = ordersApiQuery(params, view);
   const currentResult = result?.query === query && result.refresh === refresh ? result : null;
   const data = currentResult?.data;
