@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Plus, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -7,16 +7,45 @@ import { useAuth } from "../context/AuthContext";
 import { CategoryBadge, EmptyState, PageHeader, PayBadge, StatusBadge, UrgencyPill } from "../components/ui-bits";
 
 const TABS = [
-  { id: "", label: "All Studio Orders", shortLabel: "All Orders", testid: "tab-all-orders" },
+  { id: "", label: "All Categories", shortLabel: "All Categories", testid: "tab-all-orders" },
   { id: "wedding_intro", label: "Wedding & Introduction", shortLabel: "Wedding & Intro", testid: "tab-wedding-intro" },
   { id: "normal", label: "Normal (Small Cakes)", shortLabel: "Small Cakes", testid: "tab-normal-cakes" },
 ];
+
+const ORDER_VIEWS = [
+  { id: "upcoming", label: "Upcoming & today" },
+  { id: "all", label: "All orders" },
+  { id: "archived", label: "Archived" },
+];
+
+const bakeryDateFormat = new Intl.DateTimeFormat("en", {
+  timeZone: "Africa/Kampala", year: "numeric", month: "2-digit", day: "2-digit",
+});
+
+function todayInKampala() {
+  const parts = bakeryDateFormat.formatToParts(new Date());
+  return ["year", "month", "day"].map((type) => parts.find((part) => part.type === type).value).join("-");
+}
+
+function ordersApiQuery(params, view) {
+  const query = new URLSearchParams(params);
+  query.delete("view");
+  if (view === "upcoming") {
+    const today = todayInKampala();
+    if (!query.has("date_from") || query.get("date_from") < today) {
+      query.set("date_from", today);
+    }
+    query.delete("archived");
+  }
+  return query.toString();
+}
 
 const PAYMENT_STATUSES = ["Unpaid", "Partially Paid", "Fully Paid", "Overpaid"];
 
 export default function Orders() {
   const [params, setParams] = useSearchParams();
-  const [data, setData] = useState(null);
+  const [result, setResult] = useState(null);
+  const [refresh, setRefresh] = useState(0);
   const [meta, setMeta] = useState(null);
   const [flavors, setFlavors] = useState([]);
   const [types, setTypes] = useState([]);
@@ -26,6 +55,20 @@ export default function Orders() {
   const showMoney = can("viewFinancials");
 
   const get = (k) => params.get(k) || "";
+  const view = get("view") === "upcoming" ? "upcoming" : ["true", "1"].includes(get("archived")) ? "archived" : "all";
+  const query = ordersApiQuery(params, view);
+  const currentResult = result?.query === query && result.refresh === refresh ? result : null;
+  const data = currentResult?.data;
+  const error = currentResult?.error;
+
+  const setView = (nextView) => {
+    if (nextView === view) return;
+    const next = new URLSearchParams(params);
+    ["view", "archived", "page", "date_from", "date_to"].forEach((key) => next.delete(key));
+    if (nextView === "upcoming") next.set("view", "upcoming");
+    if (nextView === "archived") next.set("archived", "true");
+    setParams(next);
+  };
   const setParam = (k, v) => {
     const p = new URLSearchParams(params);
     if (v) p.set(k, v); else p.delete(k);
@@ -33,12 +76,17 @@ export default function Orders() {
     setParams(p);
   };
 
-  const load = useCallback(() => {
-    const qs = params.toString();
-    api.get(`/orders?${qs}`).then((r) => setData(r.data)).catch(() => {});
-  }, [params]);
-
-  useEffect(load, [load]);
+  useEffect(() => {
+    const controller = new AbortController();
+    api.get("/orders", { params: new URLSearchParams(query), signal: controller.signal })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setResult({ query, refresh, data });
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setResult({ query, refresh, error: fmtErr(error) });
+      });
+    return () => controller.abort();
+  }, [query, refresh]);
   useEffect(() => {
     api.get("/orders/meta").then((r) => setMeta(r.data)).catch(() => {});
     api.get("/catalog/flavors").then((r) => setFlavors(r.data.filter((f) => f.active))).catch(() => {});
@@ -51,7 +99,7 @@ export default function Orders() {
     try {
       await api.delete(`/orders/${order.id}`);
       toast.success(`Order ${order.order_number} deleted. Totals have been recalculated.`);
-      load();
+      setRefresh((value) => value + 1);
     } catch (err) {
       toast.error(fmtErr(err));
     }
@@ -63,11 +111,6 @@ export default function Orders() {
     : tab === "normal"
       ? "Small Cake Orders"
       : "Cake Orders";
-  const categoryIntro = tab === "wedding_intro"
-    ? "Plan and manage wedding and introduction cakes, from elegant celebration designs to the details that make each occasion special."
-    : tab === "normal"
-      ? "Manage everyday treats, birthday cakes, and other small cake orders in one place."
-      : "";
   const page = Number(get("page") || 1);
   const totalPages = data ? Math.max(1, Math.ceil(data.total / 25)) : 1;
 
@@ -84,28 +127,24 @@ export default function Orders() {
 
   return (
     <div data-testid="orders-page">
-      <PageHeader
-        eyebrow={tab === "wedding_intro" ? "Wedding & Introduction Studio" : tab === "normal" ? "Small Cakes Studio" : "Order Ledger"}
-        title={categoryTitle}
-        testid="orders-header"
-      />
-      {categoryIntro && (
-        <p className="text-sm sm:text-base text-[#78665E] max-w-3xl -mt-2 mb-6 leading-relaxed">
-          {categoryIntro}
-        </p>
-      )}
-
-      {/* ============================================================
-          New Order button — always visible below header
-      ============================================================ */}
-      <div className="mb-5">
-        <Link
-          to="/orders/new"
-          className="pq-btn-primary w-full sm:w-auto justify-center"
-          data-testid="new-order-btn"
-        >
+      <PageHeader title={categoryTitle} testid="orders-header">
+        <Link to="/orders/new" className="pq-btn-primary w-full sm:w-auto" data-testid="new-order-btn">
           <Plus size={15} /> New Order
         </Link>
+      </PageHeader>
+
+      <div role="group" aria-label="Order date and archive view"
+        className="mb-3 grid grid-cols-3 gap-1 rounded-xl border border-[#EDE5DE] bg-white p-1 sm:inline-grid"
+        data-testid="orders-view-switch">
+        {ORDER_VIEWS.map(({ id, label }) => (
+          <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}
+            className={`min-h-11 rounded-lg px-1.5 py-2 text-xs font-semibold leading-tight sm:px-4 sm:text-sm ${
+              view === id ? "bg-[#2B1B17] text-white" : "text-[#5A483E] hover:bg-[#F2EAE1]"
+            }`}
+            data-testid={`orders-view-${id}`}>
+            {label}
+          </button>
+        ))}
       </div>
 
       <div
@@ -189,8 +228,8 @@ export default function Orders() {
             <option value="pickup">Pickup</option>
             <option value="delivery">Delivery</option>
           </select>
-          <input type="date" value={get("date_from")} onChange={(e) => setParam("date_from", e.target.value)} className="pq-input !w-40 !py-2" data-testid="filter-date-from" />
-          <input type="date" value={get("date_to")} onChange={(e) => setParam("date_to", e.target.value)} className="pq-input !w-40 !py-2" data-testid="filter-date-to" />
+          <input type="date" aria-label="Date needed from" value={get("date_from")} onChange={(e) => setParam("date_from", e.target.value)} className="pq-input !w-40 !py-2" data-testid="filter-date-from" />
+          <input type="date" aria-label="Date needed to" value={get("date_to")} onChange={(e) => setParam("date_to", e.target.value)} className="pq-input !w-40 !py-2" data-testid="filter-date-to" />
         </div>
 
         {/* Mobile expanded filter panel */}
@@ -279,6 +318,7 @@ export default function Orders() {
                 </label>
                 <input
                   type="date"
+                  aria-label="Date needed from"
                   value={get("date_from")}
                   onChange={(e) => setParam("date_from", e.target.value)}
                   className="pq-input !py-2 w-full"
@@ -291,6 +331,7 @@ export default function Orders() {
                 </label>
                 <input
                   type="date"
+                  aria-label="Date needed to"
                   value={get("date_to")}
                   onChange={(e) => setParam("date_to", e.target.value)}
                   className="pq-input !py-2 w-full"
@@ -316,13 +357,17 @@ export default function Orders() {
       {/* ============================================================
           Results
       ============================================================ */}
-      {!data ? (
-        <div className="pq-card h-64 animate-pulse" />
+      {error ? (
+        <div role="alert" className="pq-card p-4 text-sm text-[#5A483E]">
+          <p>{error}</p>
+          <button type="button" className="pq-btn-outline mt-3" onClick={() => setRefresh((value) => value + 1)}>Try again</button>
+        </div>
+      ) : !data ? (
+        <div className="pq-card h-64 animate-pulse" aria-label="Loading orders" />
       ) : data.items.length === 0 ? (
         <EmptyState
           testid="orders-empty"
-          title="No orders found"
-          hint="Commission your first cake order and it will appear in the ledger."
+          title={view === "upcoming" ? "No upcoming orders found" : "No orders found"}
           action={
             <Link to="/orders/new" className="pq-btn-primary" data-testid="orders-empty-new-btn">
               <Plus size={15} /> New Order

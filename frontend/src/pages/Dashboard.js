@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { CalendarDays, MessageSquare, Plus, UserPlus, Banknote } from "lucide-react";
 import api, { fileUrl, money } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
-import { CategoryBadge, EmptyState, PageHeader, PayBadge, StatCard, StatusBadge, UrgencyPill } from "../components/ui-bits";
+import { CategoryBadge, EmptyState, PayBadge, StatCard, StatusBadge, UrgencyPill } from "../components/ui-bits";
 
 export default function Dashboard() {
   const [data, setData] = useState(null);
@@ -18,7 +18,6 @@ export default function Dashboard() {
   if (!data)
     return (
       <div className="space-y-6" data-testid="dashboard-loading">
-        <div className="h-10 w-64 bg-[#F2EAE1] rounded-lg animate-pulse" />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <div key={i} className="h-28 bg-white border border-[#EDE5DE] rounded-xl animate-pulse" />
@@ -70,7 +69,7 @@ const stats = showMoney ? [
 
   return (
     <div data-testid="dashboard-page">
-      <PageHeader eyebrow="Studio Overview" title="Good day, PASTRY QUIN" testid="dashboard-header" />
+      <h1 className="sr-only">Dashboard</h1>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 mb-8" data-testid="dashboard-stats">
         {stats.map((st) => (
@@ -89,7 +88,7 @@ const stats = showMoney ? [
 
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <h2 className="font-serif text-2xl text-[#2B1B17]">Upcoming Cakes</h2>
-        <Link to="/orders" className="inline-flex min-h-11 items-center text-sm text-[#B76E60] hover:text-[#9E4A3B]" data-testid="view-all-orders-link">View all orders</Link>
+        <Link to="/orders?view=upcoming" className="inline-flex min-h-11 items-center text-sm text-[#B76E60] hover:text-[#9E4A3B]" data-testid="view-all-orders-link">View all orders</Link>
       </div>
 
      {upcoming.length === 0 ? (

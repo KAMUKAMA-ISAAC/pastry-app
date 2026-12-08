@@ -17,7 +17,7 @@ export default function SearchResults() {
 
   return (
     <div data-testid="search-results-page">
-      <PageHeader eyebrow="Global Search" title={`Results for “${q}”`} testid="search-header" />
+      <PageHeader title={`Results for “${q}”`} testid="search-header" />
       {!data ? (
         <div className="pq-card h-64 animate-pulse" />
       ) : (

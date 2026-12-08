@@ -107,7 +107,7 @@ export default function SettingsPage() {
 
   return (
     <div data-testid="settings-page" className="max-w-4xl space-y-8">
-      <PageHeader eyebrow="Configuration" title="Settings" testid="settings-header" />
+      <PageHeader title="Settings" testid="settings-header" />
 
       <section className="pq-card p-4 sm:p-6" data-testid="settings-business">
         <p className="pq-eyebrow mb-4">Business Settings</p>

@@ -13,7 +13,7 @@ export default function Receipts() {
 
   return (
     <div data-testid="receipts-page">
-      <PageHeader eyebrow="Stationery" title="Receipts" testid="receipts-header" />
+      <PageHeader title="Receipts" testid="receipts-header" />
       {!items ? (
         <div className="pq-card h-64 animate-pulse" />
       ) : items.length === 0 ? (

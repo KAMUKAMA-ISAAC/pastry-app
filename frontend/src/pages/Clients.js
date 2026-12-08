@@ -90,7 +90,7 @@ export default function Clients() {
 
   return (
     <div data-testid="clients-page">
-      <PageHeader eyebrow="Clientele" title="Clients" testid="clients-header">
+      <PageHeader title="Clients" testid="clients-header">
         <button onClick={() => setShowNew(true)} className="pq-btn-primary" data-testid="new-client-btn"><Plus size={15} /> New Client</button>
       </PageHeader>
 

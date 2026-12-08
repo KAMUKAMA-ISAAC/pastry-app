@@ -30,7 +30,7 @@ export default function Designs() {
 
   return (
     <div data-testid="designs-page">
-      <PageHeader eyebrow="Atelier Archive" title="Cake Design Gallery" testid="designs-header" />
+      <PageHeader title="Cake Design Gallery" testid="designs-header" />
 
       {/* ============================================================
           Mobile: compact "Filters" toggle button

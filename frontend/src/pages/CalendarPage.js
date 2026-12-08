@@ -75,7 +75,7 @@ export default function CalendarPage() {
 
   return (
     <div data-testid="calendar-page">
-      <PageHeader eyebrow="Production Schedule" title="Order Calendar" testid="calendar-header">
+      <PageHeader title="Order Calendar" testid="calendar-header">
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}

@@ -31,7 +31,6 @@ export default function ResetPassword() {
     <div className="pq-auth-panel min-h-screen min-h-[100svh] bg-[#FAF8F5] flex items-center justify-center p-6">
       <div className="w-full max-w-sm">
         <p className="font-serif text-xl tracking-[0.22em] text-[#2B1B17] mb-8 text-center">PASTRY QUIN</p>
-        <p className="pq-eyebrow mb-2">Account Recovery</p>
         <h1 className="font-serif text-3xl text-[#2B1B17] mb-6">Choose a new password</h1>
         {!token ? (
           <p className="text-sm text-[#9E2A2B]" data-testid="reset-no-token">This reset link is missing its token.</p>

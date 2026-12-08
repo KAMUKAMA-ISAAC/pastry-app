@@ -181,7 +181,7 @@ export default function FinanceDashboard({ mode = "expenses" }) {
   if (!permitted) return <div className="pq-card p-6 text-sm text-[#78665E]">This financial dashboard is restricted to Administrators.</div>;
 
   return <div data-testid={isExpenses ? "expenses-page" : "bank-transfer-page"}>
-    <PageHeader eyebrow="Administrator · Financial control" title={isExpenses ? "Expenses" : "Bank Transfer"}>
+    <PageHeader title={isExpenses ? "Expenses" : "Bank Transfer"}>
       <button onClick={load} className="pq-btn-outline"><RefreshCw size={15}/> Refresh</button>
       <button onClick={exportCsv} className="pq-btn-outline"><Download size={15}/> Export CSV</button>
       <button onClick={openNew} className="pq-btn-primary"><Plus size={15}/> {isExpenses ? "Record expense" : "Record deposit"}</button>
@@ -311,7 +311,7 @@ export default function FinanceDashboard({ mode = "expenses" }) {
     </section>
 
     <section className="pq-card p-5 mb-7">
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-4"><div><p className="pq-eyebrow">Financial accountability</p><h2 className="font-serif text-xl">Customer payment allocations</h2><p className="text-xs text-[#78665E] mt-1">Select a payment to see the deposited, spent, and unallocated totals.</p></div><Field label="Customer payment"><select aria-label="Customer payment" className={inputClass+" sm:min-w-[17.5rem]"} value={selectedPayment} onChange={e=>setSelectedPayment(e.target.value)}><option value="">Choose a customer payment</option>{payments.map(p=><option key={p.id} value={p.id}>{p.client_name} · {p.order_number} · {money(p.amount)}</option>)}</select></Field></div>
+      <div className="flex flex-wrap items-end justify-between gap-3 mb-4"><div><h2 className="font-serif text-xl">Customer payment allocations</h2><p className="text-xs text-[#78665E] mt-1">Select a payment to see the deposited, spent, and unallocated totals.</p></div><Field label="Customer payment"><select aria-label="Customer payment" className={inputClass+" sm:min-w-[17.5rem]"} value={selectedPayment} onChange={e=>setSelectedPayment(e.target.value)}><option value="">Choose a customer payment</option>{payments.map(p=><option key={p.id} value={p.id}>{p.client_name} · {p.order_number} · {money(p.amount)}</option>)}</select></Field></div>
       {chosenPayment ? <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <StatCard label="Received" value={money(chosenPayment.amount)}/><StatCard label="Bank deposits" value={money(chosenPayment.allocated_to_bank)}/><StatCard label="Expenses allocated" value={money(chosenPayment.allocated_to_expenses)}/><StatCard label="Other recorded uses" value={money(chosenPayment.allocated_to_other)}/><StatCard label="Remaining unallocated" value={money(chosenPayment.remaining_unallocated)}/>
         <div className="sm:col-span-2 lg:col-span-5 text-xs text-[#78665E]">Payment balance for the order remains governed by the existing customer payment ledger. These allocations only track how the received funds were used.</div>
@@ -320,13 +320,13 @@ export default function FinanceDashboard({ mode = "expenses" }) {
     </section>
 
     <section className="pq-card p-5">
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-4"><div><p className="pq-eyebrow">Monthly report</p><h2 className="font-serif text-xl">Payments, expenses & deposits</h2></div><Field label="Select month"><input type="month" className={inputClass} value={month} onChange={e=>setMonth(e.target.value)}/></Field></div>
+      <div className="flex flex-wrap items-end justify-between gap-3 mb-4"><div><h2 className="font-serif text-xl">Payments, expenses & deposits</h2></div><Field label="Select month"><input type="month" className={inputClass} value={month} onChange={e=>setMonth(e.target.value)}/></Field></div>
       {monthly && <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3"><StatCard label="Customer payments received" value={money(monthly.customer_payments)}/><StatCard label="Business expenses" value={money(monthly.expenses)}/><StatCard label="Bank deposits made" value={money(monthly.bank_deposits)}/><StatCard label="Payments less expenses" value={money(monthly.payments_less_expenses)} sub="Deposits are shown separately because moving money to the bank is not a new payment or an expense."/></div>}
     </section>
 
     {form && <div className="pq-modal-overlay fixed inset-0 z-50 bg-[#2B1B17]/45 flex items-center justify-center p-4" data-testid="finance-record-dialog"><form onSubmit={submit} className="pq-card pq-modal relative w-full max-w-3xl p-6">
       <button type="button" onClick={()=>{setForm(null);setEditing(null)}} className="pq-icon-button absolute right-2 top-2" aria-label="Close"><X size={18}/></button>
-      <p className="pq-eyebrow">{editing ? "Correct record" : "New record"}</p><h2 className="font-serif text-2xl mb-5 pr-10">{editing ? "Edit " : "Record "}{isExpenses?"expense":"bank deposit"}</h2>
+      <h2 className="font-serif text-2xl mb-5 pr-10">{editing ? "Edit " : "Record "}{isExpenses?"expense":"bank deposit"}</h2>
       <div className="grid sm:grid-cols-2 gap-4">
         <Field label={isExpenses?"Expense date *":"Deposit date *"}><input required type="date" className={inputClass} value={form.date} onChange={e=>set("date",e.target.value)}/></Field>
         <Field label={isExpenses?"Amount (UGX) *":"Deposit amount (UGX) *"}><input required min="1" step="0.01" type="number" className={inputClass} value={form.amount} onChange={e=>set("amount",e.target.value)}/></Field>

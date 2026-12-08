@@ -67,7 +67,7 @@ export default function Catalog({ tab }) {
 
   return (
     <div data-testid="catalog-page">
-      <PageHeader eyebrow="Cake Catalog" title="Flavors, Types & Sizes" testid="catalog-header">
+      <PageHeader title="Flavors, Types & Sizes" testid="catalog-header">
         {isAdmin && <button onClick={openNew} className="pq-btn-primary" data-testid="catalog-add-btn"><Plus size={15} /> Add {tabDef.label.slice(0, -1) || "Item"}</button>}
       </PageHeader>
 

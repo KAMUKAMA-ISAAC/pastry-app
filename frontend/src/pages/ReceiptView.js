@@ -64,7 +64,7 @@ export default function ReceiptView() {
   return (
     <div data-testid="receipt-view-page" className="max-w-3xl mx-auto">
       <div className="no-print">
-        <PageHeader eyebrow="Payment Receipt" title={receipt.receipt_number} testid="receipt-header">
+        <PageHeader title={receipt.receipt_number} testid="receipt-header">
           <button onClick={() => window.print()} className="pq-btn-outline" data-testid="receipt-print-btn"><Printer size={14} /> Print</button>
           <button onClick={downloadPdf} className="pq-btn-outline" data-testid="receipt-pdf-btn"><Download size={14} /> PDF</button>
           <button onClick={emailReceipt} disabled={emailing} className="pq-btn-primary" data-testid="receipt-email-btn">

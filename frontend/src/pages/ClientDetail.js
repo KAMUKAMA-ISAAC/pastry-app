@@ -80,7 +80,7 @@ export default function ClientDetail() {
 
   return (
     <div data-testid="client-detail-page">
-      <PageHeader eyebrow="Client Profile" title={client.full_name} testid="client-detail-header" />
+      <PageHeader title={client.full_name} testid="client-detail-header" />
 
       {/* ============================================================
           Action buttons — 2×2 grid on mobile, inline row on desktop

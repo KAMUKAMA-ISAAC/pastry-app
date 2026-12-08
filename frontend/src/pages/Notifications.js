@@ -30,7 +30,7 @@ export default function Notifications() {
 
   return (
     <div data-testid="notifications-page">
-      <PageHeader eyebrow="Studio Alerts" title="Notifications" testid="notifications-header">
+      <PageHeader title="Notifications" testid="notifications-header">
         <button onClick={async () => { await api.post("/notifications/read-all"); load(); }} className="pq-btn-outline" data-testid="mark-all-read-btn">
           <CheckCheck size={14} /> Mark all read
         </button>

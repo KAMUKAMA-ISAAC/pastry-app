@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Download, Printer, Star } from "lucide-react";
+import { toast } from "sonner";
 import {
   Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -13,8 +14,15 @@ const formatAxisAmount = (value) => compactAmount.format(value);
 
 const COLORS = ["#B76E60", "#C98E56", "#7A9B6E", "#A67BA6", "#D8A49B", "#8C6D62", "#E0B589", "#5A483E"];
 
+const EXPORTS = [
+  { entity: "clients", label: "Clients CSV", permission: "manageClients" },
+  { entity: "orders", label: "Orders CSV", permission: "exportFinancialData" },
+  { entity: "payments", label: "Payments CSV", permission: "exportFinancialData" },
+];
+
 export default function Reports() {
   const [r, setR] = useState(null);
+  const [downloading, setDownloading] = useState(null);
   const { can } = useAuth();
   const showMoney = can("viewFinancialReports");
 
@@ -31,55 +39,45 @@ export default function Reports() {
     </div>
   );
 
-  const ExportLink = ({ href, label, testid, shortLabel }) => (
-    <a
-      href={href}
-      className="pq-btn-outline shrink-0 !py-2 !px-3 text-xs whitespace-nowrap"
-      data-testid={testid}
-    >
-      <Download size={14} />
-      <span className="hidden sm:inline">{label}</span>
-      <span className="sm:hidden">{shortLabel}</span>
-    </a>
-  );
+  const downloadCsv = async (entity) => {
+    setDownloading(entity);
+    try {
+      const { data } = await api.get(`/export/${entity}`, { responseType: "blob" });
+      if (!data.size || !/^text\/csv(?:;|$)/i.test(data.type)) {
+        throw new Error("Invalid CSV response");
+      }
+      const url = URL.createObjectURL(data);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `pastry-quin-${entity}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    } catch {
+      toast.error(`Could not download the ${entity} CSV. Please try again.`);
+    } finally {
+      setDownloading(null);
+    }
+  };
 
   return (
     <div data-testid="reports-page">
-      <PageHeader eyebrow="Business Intelligence" title="Reports" testid="reports-header" />
+      <PageHeader title="Reports" testid="reports-header" />
 
-      {/* ============================================================
-          Export toolbar — sits below the header, wraps on mobile
-      ============================================================ */}
-      <div className="flex flex-wrap items-center gap-2 mb-6 sm:mb-8">
-        <ExportLink
-          href={`${process.env.REACT_APP_BACKEND_URL}/api/export/clients`}
-          label="Clients CSV"
-          shortLabel="Clients"
-          testid="export-clients-btn"
-        />
-        {can("exportFinancialData") && (
-          <ExportLink
-            href={`${process.env.REACT_APP_BACKEND_URL}/api/export/orders`}
-            label="Orders CSV"
-            shortLabel="Orders"
-            testid="export-orders-btn"
-          />
-        )}
-        {can("exportFinancialData") && (
-          <ExportLink
-            href={`${process.env.REACT_APP_BACKEND_URL}/api/export/payments`}
-            label="Payments CSV"
-            shortLabel="Payments"
-            testid="export-payments-btn"
-          />
-        )}
-        <button
-          onClick={() => window.print()}
-          className="pq-btn-outline shrink-0 !py-2 !px-3 text-xs whitespace-nowrap"
-          data-testid="reports-print-btn"
-        >
-          <Printer size={14} />
-          <span>Print</span>
+      <div className="grid grid-cols-2 gap-2 mb-6 sm:flex sm:flex-wrap sm:mb-8">
+        {EXPORTS.filter(({ permission }) => can(permission)).map(({ entity, label }) => (
+          <button type="button" key={entity} onClick={() => downloadCsv(entity)}
+            disabled={downloading !== null} aria-busy={downloading === entity}
+            className="pq-btn-outline !px-2 sm:!px-3 text-xs"
+            data-testid={`export-${entity}-btn`}>
+            <Download size={14} />
+            {downloading === entity ? "Downloading…" : label}
+          </button>
+        ))}
+        <button type="button" onClick={() => window.print()}
+          className="pq-btn-outline !px-2 sm:!px-3 text-xs" data-testid="reports-print-btn">
+          <Printer size={14} /> Print
         </button>
       </div>
 

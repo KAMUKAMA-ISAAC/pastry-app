@@ -93,11 +93,10 @@ export function EmptyState({ title, hint, action, testid }) {
   );
 }
 
-export function PageHeader({ eyebrow, title, children, testid }) {
+export function PageHeader({ title, children, testid }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-3 mb-5 sm:gap-4 sm:mb-7" data-testid={testid}>
       <div className="min-w-0">
-        {eyebrow && <p className="pq-eyebrow mb-1.5">{eyebrow}</p>}
         <h1 className="font-serif text-3xl sm:text-4xl font-normal tracking-tight text-[#2B1B17]">{title}</h1>
       </div>
       {children && <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:gap-2.5">{children}</div>}

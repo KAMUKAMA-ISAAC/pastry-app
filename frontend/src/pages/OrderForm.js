@@ -86,7 +86,7 @@ export default function OrderForm() {
 
   return (
     <div data-testid="order-form-page" className="max-w-4xl">
-      <PageHeader eyebrow={isEdit ? "Edit Order" : "Commission"} title={isEdit ? "Edit Cake Order" : "New Cake Order"} testid="order-form-header" />
+      <PageHeader title={isEdit ? "Edit Cake Order" : "New Cake Order"} testid="order-form-header" />
       <form onSubmit={submit} className="space-y-8" data-testid="order-form">
         <section className="pq-card p-4 sm:p-6">
           <p className="pq-eyebrow mb-4">Step 1 — Client</p>

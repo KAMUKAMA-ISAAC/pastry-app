@@ -109,7 +109,7 @@ export default function FeedbackPage() {
 
   return (
     <div data-testid="feedback-page">
-      <PageHeader eyebrow="Client Voices" title="Feedback" testid="feedback-header">
+      <PageHeader title="Feedback" testid="feedback-header">
         {avg && <span className="pq-btn-outline !cursor-default" data-testid="feedback-average"><Star size={14} className="fill-[#C98E56] text-[#C98E56]" /> {avg} average</span>}
         <button onClick={() => setShowNew(true)} className="pq-btn-primary" data-testid="new-feedback-btn"><Plus size={15} /> Add Feedback</button>
       </PageHeader>
