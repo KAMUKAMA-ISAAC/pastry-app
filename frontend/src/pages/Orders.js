@@ -7,9 +7,9 @@ import { useAuth } from "../context/AuthContext";
 import { CategoryBadge, EmptyState, PageHeader, PayBadge, StatusBadge, UrgencyPill } from "../components/ui-bits";
 
 const TABS = [
-  { id: "", label: "All Studio Orders", testid: "tab-all-orders" },
-  { id: "wedding_intro", label: "Wedding & Introduction", testid: "tab-wedding-intro" },
-  { id: "normal", label: "Normal (Small Cakes)", testid: "tab-normal-cakes" },
+  { id: "", label: "All Studio Orders", shortLabel: "All Orders", testid: "tab-all-orders" },
+  { id: "wedding_intro", label: "Wedding & Introduction", shortLabel: "Wedding & Intro", testid: "tab-wedding-intro" },
+  { id: "normal", label: "Normal (Small Cakes)", shortLabel: "Small Cakes", testid: "tab-normal-cakes" },
 ];
 
 const PAYMENT_STATUSES = ["Unpaid", "Partially Paid", "Fully Paid", "Overpaid"];
@@ -108,11 +108,8 @@ export default function Orders() {
         </Link>
       </div>
 
-      {/* ============================================================
-          Category tabs — horizontally scrollable on mobile
-      ============================================================ */}
       <div
-        className="flex gap-2 mb-5 border-b border-[#EDE5DE] overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0"
+        className="grid grid-cols-3 gap-1 mb-5 rounded-xl bg-[#F2EAE1] p-1 sm:flex sm:gap-2 sm:rounded-none sm:border-b sm:border-[#EDE5DE] sm:bg-transparent sm:p-0"
         data-testid="orders-category-tabs"
       >
         {TABS.map((t) => (
@@ -120,13 +117,15 @@ export default function Orders() {
             key={t.id}
             onClick={() => setParam("category", t.id)}
             data-testid={t.testid}
-            className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${
+            aria-pressed={tab === t.id}
+            className={`min-h-11 rounded-lg px-1 py-2 text-xs font-semibold leading-tight transition-colors sm:min-h-0 sm:rounded-none sm:border-b-2 sm:-mb-px sm:px-4 sm:py-2.5 sm:text-sm sm:font-medium ${
               tab === t.id
-                ? "border-[#2B1B17] text-[#2B1B17]"
-                : "border-transparent text-[#78665E] hover:text-[#2B1B17]"
+                ? "bg-white text-[#2B1B17] shadow-sm sm:border-[#2B1B17] sm:bg-transparent sm:shadow-none"
+                : "text-[#78665E] hover:text-[#2B1B17] sm:border-transparent"
             }`}
           >
-            {t.label}
+            <span className="sm:hidden">{t.shortLabel}</span>
+            <span className="hidden sm:inline">{t.label}</span>
           </button>
         ))}
       </div>
@@ -148,6 +147,7 @@ export default function Orders() {
         <button
           onClick={() => setFiltersOpen((v) => !v)}
           className="sm:hidden w-full flex items-center justify-between pq-btn-outline !py-2.5 !px-4 mb-3"
+          aria-expanded={filtersOpen}
           data-testid="orders-filters-toggle"
         >
           <span className="flex items-center gap-2 text-sm font-medium">
@@ -348,31 +348,31 @@ export default function Orders() {
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
                         <p className="font-semibold text-sm text-[#2B1B17]">{o.order_number}</p>
                         <StatusBadge s={o.status} />
                       </div>
-                      <p className="text-sm text-[#4A3B32] truncate mt-0.5">{o.client_name}</p>
-                      <p className="text-xs text-[#78665E] truncate mt-0.5">
+                      <p className="text-sm text-[#4A3B32] mt-1">{o.client_name}</p>
+                      <p className="text-xs text-[#78665E] mt-0.5">
                         {o.cake_type} · {o.flavor} · {o.size}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between mt-3 pt-3 border-t border-[#F2EAE1]">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-3 border-t border-[#F2EAE1]">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs text-[#78665E]">{o.date_needed}</span>
                       <UrgencyPill dateNeeded={o.date_needed} />
                     </div>
                     {showMoney && <PayBadge s={o.payment_status} />}
                   </div>
 
-                  {showMoney && <div className="flex items-center justify-between mt-2 text-xs">
+                  {showMoney && <div className="grid grid-cols-2 gap-2 mt-2 text-xs">
                     <span className="text-[#78665E]">
-                      Total <span className="font-medium text-[#2B1B17]">{money(o.total_price)}</span>
+                      Total <span className="block mt-0.5 font-medium text-[#2B1B17]">{money(o.total_price)}</span>
                     </span>
                     <span className="text-[#78665E]">
-                      Balance <span className="font-medium text-[#9E2A2B]">{money(o.balance)}</span>
+                      Balance <span className="block mt-0.5 font-medium text-[#9E2A2B]">{money(o.balance)}</span>
                     </span>
                   </div>}
                 </button>
@@ -381,7 +381,7 @@ export default function Orders() {
                     <button
                       type="button"
                       onClick={() => deleteOrder(o)}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-[#F5CDCD] px-3 py-2 text-xs font-semibold text-[#9E2A2B] hover:bg-[#FDF0F0]"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[#F5CDCD] px-3 py-2 text-xs font-semibold text-[#9E2A2B] hover:bg-[#FDF0F0]"
                       title={`Delete ${o.order_number}`}
                       aria-label={`Delete order ${o.order_number}`}
                       data-testid={`delete-order-mobile-${o.order_number}`}
@@ -466,7 +466,7 @@ export default function Orders() {
           </div>
 
           {/* Pagination */}
-          <div className="flex items-center justify-between mt-4 gap-3" data-testid="orders-pagination">
+          <div className="flex flex-wrap items-center justify-between mt-4 gap-3" data-testid="orders-pagination">
             <p className="text-xs text-[#78665E]">
               {data.total} orders · page {page} of {totalPages}
             </p>

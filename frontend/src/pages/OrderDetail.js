@@ -27,19 +27,19 @@ function RecordPaymentDialog({ order, onClose, onSaved }) {
     }
   };
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" data-testid="record-payment-dialog">
+    <div className="pq-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4" data-testid="record-payment-dialog">
       <div className="absolute inset-0 bg-[#2B1B17]/40" onClick={onClose} />
-      <form onSubmit={submit} className="relative pq-card p-6 w-full max-w-md space-y-4">
+      <form onSubmit={submit} className="relative pq-card pq-modal p-6 w-full max-w-md space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="font-serif text-xl text-[#2B1B17]">Record Payment</h3>
-          <button type="button" onClick={onClose} className="text-[#78665E]" data-testid="payment-dialog-close"><X size={18} /></button>
+          <button type="button" onClick={onClose} className="pq-icon-button -my-2" aria-label="Close dialog" data-testid="payment-dialog-close"><X size={18} /></button>
         </div>
         <p className="text-xs text-[#78665E]">Balance outstanding: <strong className="text-[#9E2A2B]">{money(order.balance)}</strong></p>
         <div>
           <label className="pq-label">Amount (UGX) *</label>
           <input type="number" min="1" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="pq-input" data-testid="payment-amount-input" autoFocus />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid min-[380px]:grid-cols-2 gap-3">
           <div>
             <label className="pq-label">Date</label>
             <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="pq-input" data-testid="payment-date-input" />
@@ -161,15 +161,15 @@ export default function OrderDetail() {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap no-print">
-          <select value={order.status} onChange={(e) => setStatus(e.target.value)} className="pq-input !w-44 !py-2" data-testid="order-status-select">
+          <select value={order.status} onChange={(e) => setStatus(e.target.value)} aria-label="Order status" className="pq-input !w-44 !py-2" data-testid="order-status-select">
             {meta?.statuses.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
           {can("managePayments") && (
             <button onClick={() => setShowPay(true)} className="pq-btn-rose !py-2" data-testid="record-payment-btn">Record Payment</button>
           )}
           <button onClick={() => navigate(`/orders/${id}/edit`)} className="pq-btn-outline !py-2" data-testid="edit-order-btn"><Pencil size={14} /> Edit</button>
-          <button onClick={() => window.print()} className="pq-btn-outline !py-2" data-testid="print-order-btn"><Printer size={14} /></button>
-          <button onClick={toggleArchive} className="pq-btn-outline !py-2" data-testid="archive-order-btn">
+          <button onClick={() => window.print()} className="pq-btn-outline !py-2" aria-label="Print order" data-testid="print-order-btn"><Printer size={14} /></button>
+          <button onClick={toggleArchive} className="pq-btn-outline !py-2" aria-label={order.archived ? "Restore order" : "Archive order"} data-testid="archive-order-btn">
             {order.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
           </button>
           {can("deleteOrders") && <button onClick={deleteOrder} className="pq-btn-outline !py-2 !text-[#9E2A2B] !border-[#F5CDCD] hover:!bg-[#FDF0F0]" title="Delete order permanently" data-testid="delete-order-btn">
@@ -180,8 +180,8 @@ export default function OrderDetail() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 space-y-6">
-          <section className="pq-card p-6" data-testid="final-design-section">
-            <div className="flex items-center justify-between mb-4">
+          <section className="pq-card p-4 sm:p-6" data-testid="final-design-section">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <p className="pq-eyebrow">Final Confirmed Cake Design</p>
                 <p className="text-xs text-[#78665E] mt-1">The exact design approved by the client.</p>
@@ -207,8 +207,8 @@ export default function OrderDetail() {
             )}
           </section>
 
-          <section className="pq-card p-6" data-testid="reference-images-section">
-            <div className="flex items-center justify-between mb-4">
+          <section className="pq-card p-4 sm:p-6" data-testid="reference-images-section">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <p className="pq-eyebrow">Reference / Inspiration Images</p>
                 <p className="text-xs text-[#78665E] mt-1">Ideas only — never the confirmed design.</p>
@@ -230,7 +230,7 @@ export default function OrderDetail() {
             )}
           </section>
 
-          <section className="pq-card p-6" data-testid="cake-details-section">
+          <section className="pq-card p-4 sm:p-6" data-testid="cake-details-section">
             <p className="pq-eyebrow mb-4">Cake Details</p>
             {chipGroups.length > 0 && (
               <div className="mb-5 space-y-3" data-testid="cake-selections">
@@ -269,7 +269,7 @@ export default function OrderDetail() {
             )}
           </section>
 
-          <section className="pq-card p-6" data-testid="timeline-section">
+          <section className="pq-card p-4 sm:p-6" data-testid="timeline-section">
             <p className="pq-eyebrow mb-4">Order Timeline</p>
             <div className="flex flex-wrap items-center gap-y-3">
               {TIMELINE.map((step, i) => {
@@ -292,7 +292,7 @@ export default function OrderDetail() {
         </div>
 
         <div className="lg:col-span-5 space-y-6">
-          {can("viewFinancials") && <section className="pq-card p-6" data-testid="payment-summary-section">
+          {can("viewFinancials") && <section className="pq-card p-4 sm:p-6" data-testid="payment-summary-section">
             <p className="pq-eyebrow mb-4">Payment Summary</p>
             <div className="space-y-2.5 mb-5">
               <div className="flex justify-between text-sm"><span className="text-[#78665E]">Total price</span><span className="font-medium text-[#2B1B17]" data-testid="order-total">{money(order.total_price)}</span></div>
@@ -306,7 +306,7 @@ export default function OrderDetail() {
             ) : (
               <div className="space-y-3" data-testid="payment-history">
                 {payments.map((p) => (
-                  <div key={p.id} className="flex items-center justify-between gap-3 text-sm" data-testid={`payment-${p.id}`}>
+                  <div key={p.id} className="flex flex-wrap items-start justify-between gap-2 text-sm" data-testid={`payment-${p.id}`}>
                     <div>
                       <p className="text-[#2B1B17] font-medium">{p.date}</p>
                       <p className="text-xs text-[#78665E]">{p.method}{p.notes ? ` · ${p.notes}` : ""}{p.reference ? ` · Ref ${p.reference}` : ""}</p>
@@ -321,16 +321,16 @@ export default function OrderDetail() {
             )}
           </section>}
 
-          <section className="pq-card p-6" data-testid="reminders-section">
+          <section className="pq-card p-4 sm:p-6" data-testid="reminders-section">
             <p className="pq-eyebrow mb-4">Email Reminders</p>
             {reminders.length === 0 ? (
               <p className="text-sm text-[#B9ABA2]">No reminders scheduled.</p>
             ) : (
               <div className="space-y-2.5">
                 {reminders.map((r) => (
-                  <div key={r.id} className="flex items-center justify-between text-sm" data-testid={`reminder-${r.id}`}>
+                  <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 text-sm" data-testid={`reminder-${r.id}`}>
                     <div>
-                      <p className="text-[#2B1B17] capitalize">{r.type.replace(/_/g, " ")}</p>
+                      <p className="text-[#2B1B17] capitalize">{r.type?.replace(/_/g, " ") || "Reminder"}</p>
                       <p className="text-xs text-[#78665E]">Scheduled {r.scheduled_date}{r.sent_date ? ` · Sent ${r.sent_date.slice(0, 10)}` : ""}{r.error ? ` · ${r.error}` : ""}</p>
                     </div>
                     <Badge label={r.status} styles={{ scheduled: "bg-[#FAF1E8] text-[#9E5A20] border-[#F0D5BD]", sent: "bg-[#EEF4EB] text-[#2E5A2A] border-[#CADBC2]", failed: "bg-[#FDF0F0] text-[#9E2A2B] border-[#F5CDCD]", cancelled: "bg-[#F5EFEA] text-[#78665E] border-[#EDE5DE]" }} />
@@ -340,7 +340,7 @@ export default function OrderDetail() {
             )}
           </section>
 
-          <section className="pq-card p-6" data-testid="order-feedback-section">
+          <section className="pq-card p-4 sm:p-6" data-testid="order-feedback-section">
             <p className="pq-eyebrow mb-4">Client Feedback</p>
             {feedback.length === 0 ? (
               <p className="text-sm text-[#B9ABA2]">No feedback recorded. <Link to={`/feedback?new=1&order=${id}&client=${order.client_id}`} className="text-[#B76E60] hover:underline">Add feedback</Link></p>
@@ -354,7 +354,7 @@ export default function OrderDetail() {
             )}
           </section>
 
-          <section className="pq-card p-6" data-testid="audit-section">
+          <section className="pq-card p-4 sm:p-6" data-testid="audit-section">
             <p className="pq-eyebrow mb-4">Activity</p>
             {audits.length === 0 ? <p className="text-sm text-[#B9ABA2]">No activity yet.</p> : (
               <div className="space-y-2.5 max-h-64 overflow-y-auto">

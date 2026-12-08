@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, Plus, RefreshCw, Search, X, RotateCcw, Pencil, Wallet, Landmark } from "lucide-react";
 import { toast } from "sonner";
 import api, { fileUrl, fmtErr, money } from "../lib/api";
-import { PageHeader, StatCard } from "../components/ui-bits";
+import { PageHeader, StatCard, RecordCell } from "../components/ui-bits";
 import { useAuth } from "../context/AuthContext";
 
 const EXPENSE_CATEGORIES = ["Raw materials and ingredients", "Packaging materials", "Supplier payments", "Transport and delivery", "Vehicle repairs and maintenance", "Rent", "Electricity and water", "Equipment and maintenance", "Staff payments", "Marketing and advertising", "Other business expenses"];
@@ -12,7 +12,7 @@ const blankDeposit = () => ({ date: new Date().toISOString().slice(0, 10), amoun
 const inputClass = "pq-input";
 const labelClass = "pq-label";
 
-function Field({ label, children }) { return <label className="block"><span className={labelClass}>{label}</span>{children}</label>; }
+function Field({ label, children }) { return <label className="block min-w-0"><span className={labelClass}>{label}</span>{children}</label>; }
 
 export default function FinanceDashboard({ mode = "expenses" }) {
   const isExpenses = mode === "expenses";
@@ -186,9 +186,9 @@ export default function FinanceDashboard({ mode = "expenses" }) {
       <button onClick={exportCsv} className="pq-btn-outline"><Download size={15}/> Export CSV</button>
       <button onClick={openNew} className="pq-btn-primary"><Plus size={15}/> {isExpenses ? "Record expense" : "Record deposit"}</button>
     </PageHeader>
-    <p className="text-sm text-[#78665E] -mt-4 mb-6">{isExpenses ? "Record and reconcile business spending without changing customer order balances or payment receipts." : "Track actual bank deposits separately from customer payments and keep a clear allocation history."}</p>
+    <p className="text-sm text-[#78665E] -mt-4 mb-5 sm:mb-6">{isExpenses ? "Record and reconcile business spending without changing customer order balances or payment receipts." : "Track actual bank deposits separately from customer payments and keep a clear allocation history."}</p>
 
-    <div className="grid sm:grid-cols-2 xl:grid-cols-5 gap-3 mb-6">
+    <div className="grid grid-cols-2 xl:grid-cols-5 gap-2.5 sm:gap-3 mb-6">
       <StatCard label={isExpenses ? "Expenses today" : "Deposited today"} value={money(data.summary?.today)} />
       <StatCard label={isExpenses ? "Expenses this week" : "Deposited this week"} value={money(data.summary?.week)} />
       <StatCard label={isExpenses ? "Expenses this month" : "Deposited this month"} value={money(data.summary?.month)} />
@@ -227,29 +227,95 @@ export default function FinanceDashboard({ mode = "expenses" }) {
       <p className="text-xs text-[#78665E] mt-3">{chosenPayment.reconciled && chosenPayment.unaccounted_for === 0 ? "Fully accounted for: recorded allocations plus verified cash held reconcile to the original payment." : "Unallocated does not automatically mean missing. Until cash is reconciled, the amount is shown as unallocated rather than unaccounted for."} Record other uses separately when needed.</p>
     </section>}
 
-    <section className="pq-card overflow-x-auto mb-7">
-      <div className="p-4 border-b border-[#EDE5DE] flex items-center justify-between"><h2 className="font-serif text-xl">{isExpenses ? "Expense ledger" : "Bank deposit ledger"}</h2><span className="text-xs text-[#78665E]">{data.items.length} records</span></div>
-      {loading ? <div className="p-10 text-sm text-[#78665E]">Loading financial records…</div> : data.items.length === 0 ? <div className="p-10 text-sm text-[#78665E] text-center">No records match these filters.</div> :
-      <table className="w-full min-w-[1000px]"><thead className="bg-[#FDFBF7] border-b border-[#EDE5DE]"><tr>{(isExpenses ? ["Date","Expense ID","Recipient","Category","Description","Amount","Method","Related payment","Recorded by","Actions"] : ["Date","Deposit ID","Source / client","Order / receipt / payment ref.","Original amount","Deposited amount","Bank account","Transaction ref.","Recorded by","Actions"]).map(h=><th key={h} className="pq-th text-left">{h}</th>)}</tr></thead>
-      <tbody className="divide-y divide-[#F2EAE1]">{data.items.map(item=><tr key={item.id} className="hover:bg-[#FDFBF7]">
-        <td className="pq-td">{item.date}</td><td className="pq-td font-semibold">{isExpenses?item.expense_id:item.deposit_id}</td>
-        {isExpenses ? <>
-          <td className="pq-td">{item.recipient}</td><td className="pq-td">{item.category}</td><td className="pq-td max-w-[240px] whitespace-normal">{item.description}</td><td className="pq-td font-semibold">{money(item.amount)}</td><td className="pq-td">{item.method}</td>
-          <td className="pq-td">{item.payment_id ? (payments.find(p=>p.id===item.payment_id)?.client_name || "Linked payment") : "—"}</td>
-        </> : <>
-          <td className="pq-td">{item.client_name || item.source}</td><td className="pq-td">{item.payment_id ? <>{payments.find(p=>p.id===item.payment_id)?.order_number || "Order"}<br/>Receipt {payments.find(p=>p.id===item.payment_id)?.receipt_number || "—"}<br/>{payments.find(p=>p.id===item.payment_id)?.reference || "—"}</> : "—"}</td>
-          <td className="pq-td">{item.payment_id ? money(payments.find(p=>p.id===item.payment_id)?.amount) : "—"}</td><td className="pq-td font-semibold">{money(item.amount)}</td><td className="pq-td">{item.bank_account}</td><td className="pq-td">{item.reference || "—"}</td>
-        </>}
-        <td className="pq-td text-xs">{item.recorded_by}</td><td className="pq-td"><div className="flex gap-2">{item.attachment && <a title="View supporting attachment" href={fileUrl(item.attachment)} target="_blank" rel="noreferrer" className="rounded-md border border-[#EDE5DE] px-2 py-1 text-xs hover:bg-[#F5EFEA]">File</a>}<button title="Edit" onClick={()=>openEdit(item)} className="rounded-md border border-[#EDE5DE] p-2 hover:bg-[#F5EFEA]"><Pencil size={14}/></button><button title="Reverse with audit reason" onClick={()=>reverse(item)} className="rounded-md border border-red-200 p-2 text-red-700 hover:bg-red-50"><RotateCcw size={14}/></button></div></td>
-      </tr>)}</tbody></table>}
+    <section className="pq-card mb-7">
+      <div className="flex items-center justify-between gap-2 border-b border-[#EDE5DE] p-4">
+        <h2 className="font-serif text-xl">{isExpenses ? "Expense ledger" : "Bank deposit ledger"}</h2>
+        <span className="shrink-0 text-xs text-[#78665E]">{data.items.length} records</span>
+      </div>
+      {loading ? (
+        <div className="p-6 text-sm text-[#78665E]">Loading financial records…</div>
+      ) : data.items.length === 0 ? (
+        <div className="p-6 text-center text-sm text-[#78665E]">No records match these filters.</div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table role="table" className="pq-record-table w-full sm:min-w-[1000px]">
+            <thead role="rowgroup" className="border-b border-[#EDE5DE] bg-[#FDFBF7]">
+              <tr role="row">
+                {(isExpenses
+                  ? ["Date", "Expense ID", "Recipient", "Category", "Description", "Amount", "Method", "Related payment", "Recorded by", "Actions"]
+                  : ["Date", "Deposit ID", "Source / client", "Order / receipt / payment ref.", "Original amount", "Deposited amount", "Bank account", "Transaction ref.", "Recorded by", "Actions"]
+                ).map((heading) => <th key={heading} scope="col" role="columnheader" className="pq-th">{heading}</th>)}
+              </tr>
+            </thead>
+            <tbody role="rowgroup" className="divide-y divide-[#F2EAE1]">
+              {data.items.map((item) => {
+                const linkedPayment = item.payment_id ? payments.find((entry) => entry.id === item.payment_id) : null;
+                return (
+                  <tr key={item.id} role="row" className="hover:bg-[#FDFBF7]">
+                    <RecordCell label="Date">{item.date}</RecordCell>
+                    <RecordCell primary className="font-semibold">{isExpenses ? item.expense_id : item.deposit_id}</RecordCell>
+                    {isExpenses ? (
+                      <>
+                        <RecordCell label="Recipient">{item.recipient}</RecordCell>
+                        <RecordCell label="Category">{item.category}</RecordCell>
+                        <RecordCell label="Description" className="max-w-[240px] whitespace-normal">{item.description}</RecordCell>
+                        <RecordCell label="Amount" className="font-semibold">{money(item.amount)}</RecordCell>
+                        <RecordCell label="Method">{item.method}</RecordCell>
+                        <RecordCell label="Related payment">{item.payment_id ? linkedPayment?.client_name || "Linked payment" : "—"}</RecordCell>
+                      </>
+                    ) : (
+                      <>
+                        <RecordCell label="Source / client">{item.client_name || item.source}</RecordCell>
+                        <RecordCell label="Order / receipt / payment ref.">
+                          {item.payment_id ? (
+                            <>
+                              {linkedPayment?.order_number || "Order"}<br />
+                              Receipt {linkedPayment?.receipt_number || "—"}<br />
+                              {linkedPayment?.reference || "—"}
+                            </>
+                          ) : "—"}
+                        </RecordCell>
+                        <RecordCell label="Original amount">{item.payment_id ? money(linkedPayment?.amount) : "—"}</RecordCell>
+                        <RecordCell label="Deposited amount" className="font-semibold">{money(item.amount)}</RecordCell>
+                        <RecordCell label="Bank account">{item.bank_account}</RecordCell>
+                        <RecordCell label="Transaction ref.">{item.reference || "—"}</RecordCell>
+                      </>
+                    )}
+                    <RecordCell label="Recorded by" className="text-xs">{item.recorded_by}</RecordCell>
+                    <RecordCell actions>
+                      <div className="flex flex-wrap gap-2">
+                        {item.attachment && (
+                          <a
+                            href={fileUrl(item.attachment)} target="_blank" rel="noreferrer"
+                            aria-label="View supporting attachment"
+                            className="rounded-md border border-[#EDE5DE] px-2 py-1 text-xs hover:bg-[#F5EFEA]"
+                          >File</a>
+                        )}
+                        <button type="button" aria-label="Edit record" onClick={() => openEdit(item)}
+                          className="rounded-md border border-[#EDE5DE] p-2 max-sm:min-w-11 max-sm:justify-center hover:bg-[#F5EFEA]">
+                          <Pencil size={14} />
+                        </button>
+                        <button type="button" aria-label="Reverse record" onClick={() => reverse(item)}
+                          className="rounded-md border border-red-200 p-2 max-sm:min-w-11 max-sm:justify-center text-red-700 hover:bg-red-50">
+                          <RotateCcw size={14} />
+                        </button>
+                      </div>
+                    </RecordCell>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
 
     <section className="pq-card p-5 mb-7">
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-4"><div><p className="pq-eyebrow">Financial accountability</p><h2 className="font-serif text-xl">Customer payment allocations</h2><p className="text-xs text-[#78665E] mt-1">Select a payment to see the deposited, spent, and unallocated totals.</p></div><Field label="Customer payment"><select className={inputClass+" min-w-[280px]"} value={selectedPayment} onChange={e=>setSelectedPayment(e.target.value)}><option value="">Choose a customer payment</option>{payments.map(p=><option key={p.id} value={p.id}>{p.client_name} · {p.order_number} · {money(p.amount)}</option>)}</select></Field></div>
+      <div className="flex flex-wrap items-end justify-between gap-3 mb-4"><div><p className="pq-eyebrow">Financial accountability</p><h2 className="font-serif text-xl">Customer payment allocations</h2><p className="text-xs text-[#78665E] mt-1">Select a payment to see the deposited, spent, and unallocated totals.</p></div><Field label="Customer payment"><select aria-label="Customer payment" className={inputClass+" sm:min-w-[17.5rem]"} value={selectedPayment} onChange={e=>setSelectedPayment(e.target.value)}><option value="">Choose a customer payment</option>{payments.map(p=><option key={p.id} value={p.id}>{p.client_name} · {p.order_number} · {money(p.amount)}</option>)}</select></Field></div>
       {chosenPayment ? <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <StatCard label="Received" value={money(chosenPayment.amount)}/><StatCard label="Bank deposits" value={money(chosenPayment.allocated_to_bank)}/><StatCard label="Expenses allocated" value={money(chosenPayment.allocated_to_expenses)}/><StatCard label="Other recorded uses" value={money(chosenPayment.allocated_to_other)}/><StatCard label="Remaining unallocated" value={money(chosenPayment.remaining_unallocated)}/>
         <div className="sm:col-span-2 lg:col-span-5 text-xs text-[#78665E]">Payment balance for the order remains governed by the existing customer payment ledger. These allocations only track how the received funds were used.</div>
-        <div className="sm:col-span-2 lg:col-span-5"><button onClick={()=>{setEditing(null);setForm(blankExpense());setForm(f=>({...blankExpense(),payment_id:chosenPayment.id,allocation_amount:String(chosenPayment.remaining_unallocated)}));}} className="pq-btn-outline"><Wallet size={15}/> Allocate to expense</button> <button onClick={()=>{setEditing(null);setForm({...blankDeposit(),payment_id:chosenPayment.id,client_id:chosenPayment.client_id,allocation_amount:String(chosenPayment.remaining_unallocated),source:"Customer payment"});}} className="pq-btn-outline"><Landmark size={15}/> Record bank deposit</button> <button onClick={recordOtherUse} className="pq-btn-outline"><Wallet size={15}/> Record other use</button> <button onClick={reconcileCash} className="pq-btn-outline">Reconcile cash held</button></div>
+        <div className="sm:col-span-2 lg:col-span-5 flex flex-wrap gap-2"><button onClick={()=>{setEditing(null);setForm(blankExpense());setForm(f=>({...blankExpense(),payment_id:chosenPayment.id,allocation_amount:String(chosenPayment.remaining_unallocated)}));}} className="pq-btn-outline"><Wallet size={15}/> Allocate to expense</button> <button onClick={()=>{setEditing(null);setForm({...blankDeposit(),payment_id:chosenPayment.id,client_id:chosenPayment.client_id,allocation_amount:String(chosenPayment.remaining_unallocated),source:"Customer payment"});}} className="pq-btn-outline"><Landmark size={15}/> Record bank deposit</button> <button onClick={recordOtherUse} className="pq-btn-outline"><Wallet size={15}/> Record other use</button> <button onClick={reconcileCash} className="pq-btn-outline">Reconcile cash held</button></div>
       </div> : <p className="text-sm text-[#78665E] py-3">Choose a payment above to view its accountability breakdown.</p>}
     </section>
 
@@ -258,9 +324,9 @@ export default function FinanceDashboard({ mode = "expenses" }) {
       {monthly && <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3"><StatCard label="Customer payments received" value={money(monthly.customer_payments)}/><StatCard label="Business expenses" value={money(monthly.expenses)}/><StatCard label="Bank deposits made" value={money(monthly.bank_deposits)}/><StatCard label="Payments less expenses" value={money(monthly.payments_less_expenses)} sub="Deposits are shown separately because moving money to the bank is not a new payment or an expense."/></div>}
     </section>
 
-    {form && <div className="fixed inset-0 z-50 bg-[#2B1B17]/45 flex items-center justify-center p-4" data-testid="finance-record-dialog"><form onSubmit={submit} className="pq-card relative w-full max-w-3xl max-h-[92vh] overflow-y-auto p-6">
-      <button type="button" onClick={()=>{setForm(null);setEditing(null)}} className="absolute right-5 top-5 text-[#78665E]" aria-label="Close"><X size={18}/></button>
-      <p className="pq-eyebrow">{editing ? "Correct record" : "New record"}</p><h2 className="font-serif text-2xl mb-5">{editing ? "Edit " : "Record "}{isExpenses?"expense":"bank deposit"}</h2>
+    {form && <div className="pq-modal-overlay fixed inset-0 z-50 bg-[#2B1B17]/45 flex items-center justify-center p-4" data-testid="finance-record-dialog"><form onSubmit={submit} className="pq-card pq-modal relative w-full max-w-3xl p-6">
+      <button type="button" onClick={()=>{setForm(null);setEditing(null)}} className="pq-icon-button absolute right-2 top-2" aria-label="Close"><X size={18}/></button>
+      <p className="pq-eyebrow">{editing ? "Correct record" : "New record"}</p><h2 className="font-serif text-2xl mb-5 pr-10">{editing ? "Edit " : "Record "}{isExpenses?"expense":"bank deposit"}</h2>
       <div className="grid sm:grid-cols-2 gap-4">
         <Field label={isExpenses?"Expense date *":"Deposit date *"}><input required type="date" className={inputClass} value={form.date} onChange={e=>set("date",e.target.value)}/></Field>
         <Field label={isExpenses?"Amount (UGX) *":"Deposit amount (UGX) *"}><input required min="1" step="0.01" type="number" className={inputClass} value={form.amount} onChange={e=>set("amount",e.target.value)}/></Field>
@@ -282,7 +348,7 @@ export default function FinanceDashboard({ mode = "expenses" }) {
         <Field label="Supporting image (optional)"><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className={inputClass} onChange={uploadAttachment} disabled={uploadingAttachment}/><span className="text-xs text-[#78665E] mt-1 block">{uploadingAttachment ? "Uploading…" : form.attachment ? "Attachment uploaded — save this record to link it." : "Upload a JPG, PNG, WEBP, or GIF image up to 10 MB."}</span>{form.attachment && editing && <a className="text-xs text-[#B76E60] underline mt-1 inline-block" href={fileUrl(form.attachment)} target="_blank" rel="noreferrer">View saved attachment</a>}</Field>
         <div className="sm:col-span-2"><Field label="Notes"><textarea rows={2} className={inputClass} value={form.notes} onChange={e=>set("notes",e.target.value)}/></Field></div>
       </div>
-      <div className="mt-6 flex justify-end gap-3"><button type="button" className="pq-btn-outline" onClick={()=>{setForm(null);setEditing(null)}}>Cancel</button><button disabled={saving || uploadingAttachment} className="pq-btn-primary" type="submit">{saving?"Saving…":uploadingAttachment?"Uploading attachment…":editing?"Save correction":"Save record"}</button></div>
+      <div className="mt-6 flex flex-wrap justify-end gap-2 sm:gap-3"><button type="button" className="pq-btn-outline" onClick={()=>{setForm(null);setEditing(null)}}>Cancel</button><button disabled={saving || uploadingAttachment} className="pq-btn-primary" type="submit">{saving?"Saving…":uploadingAttachment?"Uploading attachment…":editing?"Save correction":"Save record"}</button></div>
       <p className="text-xs text-[#78665E] mt-4">Financial records are restricted to Administrators. Recording deposits or expenses never creates a customer payment or receipt and never changes an order balance.</p>
     </form></div>}
   </div>;

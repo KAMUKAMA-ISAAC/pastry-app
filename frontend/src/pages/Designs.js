@@ -41,6 +41,7 @@ export default function Designs() {
         <button
           onClick={() => setFiltersOpen((v) => !v)}
           className="sm:hidden w-full flex items-center justify-between pq-btn-outline !py-2.5 !px-4"
+          aria-expanded={filtersOpen}
           data-testid="designs-filters-toggle"
         >
           <span className="flex items-center gap-2 text-sm font-medium">
@@ -166,7 +167,7 @@ export default function Designs() {
           Gallery grid — unchanged
       ============================================================ */}
       {!items ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <div key={i} className="aspect-[4/5] pq-card animate-pulse" />
           ))}
@@ -178,7 +179,7 @@ export default function Designs() {
           hint="When you upload a final confirmed cake design to an order, it joins this private gallery."
         />
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4" data-testid="designs-grid">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4" data-testid="designs-grid">
           {items.map((d) => (
             <button
               key={d.order_id}
@@ -193,9 +194,9 @@ export default function Designs() {
                   className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                 />
               </div>
-              <div className="p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-medium text-[#2B1B17] truncate">
+              <div className="p-2.5 sm:p-3.5">
+                <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+                  <p className="text-sm font-medium text-[#2B1B17] sm:truncate sm:min-w-0">
                     {d.design_category || d.cake_type}
                   </p>
                   <CategoryBadge category={d.category} />

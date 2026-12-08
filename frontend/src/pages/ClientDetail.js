@@ -88,7 +88,7 @@ export default function ClientDetail() {
       <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 mb-6">
         <button
           onClick={() => setEditing(true)}
-          className="pq-btn-outline justify-center whitespace-nowrap"
+          className="pq-btn-outline justify-center leading-tight"
           data-testid="edit-client-btn"
         >
           <Pencil size={14} /> Edit
@@ -96,7 +96,7 @@ export default function ClientDetail() {
 
         <button
           onClick={() => navigate(`/orders/new?client=${id}`)}
-          className="pq-btn-primary justify-center whitespace-nowrap"
+          className="pq-btn-primary justify-center leading-tight"
           data-testid="new-order-for-client-btn"
         >
           <Plus size={15} /> New Order
@@ -104,7 +104,7 @@ export default function ClientDetail() {
 
         <button
           onClick={toggleArchive}
-          className="pq-btn-outline justify-center whitespace-nowrap"
+          className="pq-btn-outline justify-center leading-tight"
           data-testid="archive-client-btn"
         >
           {client.archived ? (
@@ -120,7 +120,7 @@ export default function ClientDetail() {
 
         <button
           onClick={deleteClient}
-          className="pq-btn-outline justify-center whitespace-nowrap !text-[#9E2A2B] !border-[#F5CDCD] hover:!bg-[#FDF0F0]"
+          className="pq-btn-outline justify-center leading-tight !text-[#9E2A2B] !border-[#F5CDCD] hover:!bg-[#FDF0F0]"
           data-testid="delete-client-btn"
         >
           <Trash2 size={14} /> Delete
@@ -180,7 +180,7 @@ export default function ClientDetail() {
                     className="w-full text-left p-4 hover:bg-[#FDFBF7] transition-colors"
                     data-testid={`client-order-${o.order_number}`}
                   >
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-semibold text-sm text-[#2B1B17]">
@@ -195,7 +195,7 @@ export default function ClientDetail() {
                       <StatusBadge s={o.status} />
                     </div>
 
-                    <div className="flex items-center justify-between mt-3 pt-3 border-t border-[#F2EAE1] text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-3 border-t border-[#F2EAE1] text-xs">
                       <span className="text-[#78665E]">Needed {o.date_needed}</span>
                       {showMoney && <PayBadge s={o.payment_status} />}
                     </div>

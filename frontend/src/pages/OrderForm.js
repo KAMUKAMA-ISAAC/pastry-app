@@ -88,7 +88,7 @@ export default function OrderForm() {
     <div data-testid="order-form-page" className="max-w-4xl">
       <PageHeader eyebrow={isEdit ? "Edit Order" : "Commission"} title={isEdit ? "Edit Cake Order" : "New Cake Order"} testid="order-form-header" />
       <form onSubmit={submit} className="space-y-8" data-testid="order-form">
-        <section className="pq-card p-6">
+        <section className="pq-card p-4 sm:p-6">
           <p className="pq-eyebrow mb-4">Step 1 — Client</p>
           <div className="flex gap-2 mb-4">
             <button type="button" onClick={() => setClientMode("existing")} data-testid="client-mode-existing"
@@ -114,7 +114,7 @@ export default function OrderForm() {
           )}
         </section>
 
-        <section className="pq-card p-6">
+        <section className="pq-card p-4 sm:p-6">
           <p className="pq-eyebrow mb-4">Step 2 — Cake Details</p>
           <div className="grid sm:grid-cols-2 gap-4 mb-4">
             {[
@@ -165,7 +165,7 @@ export default function OrderForm() {
           </div>
         </section>
 
-        <section className="pq-card p-6">
+        <section className="pq-card p-4 sm:p-6">
           <p className="pq-eyebrow mb-4">Step 3 — Schedule & Fulfilment</p>
           <div className="grid sm:grid-cols-3 gap-4">
             <Field label="Date needed *"><input type="date" value={form.date_needed} onChange={(e) => set("date_needed", e.target.value)} className="pq-input" data-testid="order-date-needed" /></Field>
@@ -187,7 +187,7 @@ export default function OrderForm() {
           </div>
         </section>
 
-        {canPrice && <section className="pq-card p-6">
+        {canPrice && <section className="pq-card p-4 sm:p-6">
           <p className="pq-eyebrow mb-4">Step 4 — Pricing {isEdit || !canPay ? "" : "& First Payment"}</p>
           <div className="grid sm:grid-cols-3 gap-4">
             <Field label="Total agreed price (UGX) *">
@@ -209,7 +209,7 @@ export default function OrderForm() {
           </div>
         </section>}
 
-        <section className="pq-card p-6">
+        <section className="pq-card p-4 sm:p-6">
           <p className="pq-eyebrow mb-4">Step {canPrice ? 5 : 4} — Notes</p>
           <div className="grid gap-4">
             <Field label="Client instructions"><textarea value={form.client_instructions} onChange={(e) => set("client_instructions", e.target.value)} className="pq-input" rows={2} data-testid="order-client-instructions" /></Field>
@@ -219,7 +219,7 @@ export default function OrderForm() {
           <p className="text-xs text-[#78665E] mt-4">Reference and final confirmed design images are uploaded on the order page after saving.</p>
         </section>
 
-        <div className="flex items-center gap-3 pb-8">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 pb-4 sm:pb-8">
           <button type="submit" disabled={saving || !valid} className="pq-btn-primary" data-testid="order-submit-btn">
             {saving ? "Saving…" : isEdit ? "Save changes" : "Confirm & Create Order"}
           </button>

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import api, { fmtErr } from "../lib/api";
-import { EmptyState, PageHeader } from "../components/ui-bits";
+import { EmptyState, PageHeader, RecordCell } from "../components/ui-bits";
 
 export function ClientDialog({ initial, onClose, onSaved }) {
   const [form, setForm] = useState(initial || {
@@ -31,12 +31,12 @@ export function ClientDialog({ initial, onClose, onSaved }) {
     }
   };
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" data-testid="client-dialog">
+    <div className="pq-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4" data-testid="client-dialog">
       <div className="absolute inset-0 bg-[#2B1B17]/40" onClick={onClose} />
-      <form onSubmit={submit} className="relative pq-card p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+      <form onSubmit={submit} className="relative pq-card pq-modal p-6 w-full max-w-2xl">
         <div className="flex items-center justify-between mb-5">
           <h3 className="font-serif text-xl text-[#2B1B17]">{initial?.id ? "Edit Client" : "New Client"}</h3>
-          <button type="button" onClick={onClose} className="text-[#78665E]" data-testid="client-dialog-close"><X size={18} /></button>
+          <button type="button" onClick={onClose} className="pq-icon-button -my-2" aria-label="Close dialog" data-testid="client-dialog-close"><X size={18} /></button>
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
           <div><label className="pq-label">Full name *</label><input value={form.full_name} onChange={(e) => set("full_name", e.target.value)} className="pq-input" data-testid="client-name-input" /></div>
@@ -95,7 +95,7 @@ export default function Clients() {
       </PageHeader>
 
       <div className="flex flex-wrap gap-2.5 mb-5">
-        <input value={q} onChange={(e) => setParam("q", e.target.value)} placeholder="Search name, phone, email…" className="pq-input !w-64 !py-2" data-testid="clients-search-input" />
+        <input value={q} onChange={(e) => setParam("q", e.target.value)} placeholder="Search name, phone, email…" className="pq-input sm:!w-64 !py-2" data-testid="clients-search-input" />
         <div className="flex rounded-lg border border-[#EDE5DE] overflow-hidden">
           {[["all", "All"], ["new", "New"], ["returning", "Returning"]].map(([v, l]) => (
             <button key={v} onClick={() => setParam("filter", v === "all" ? "" : v)} data-testid={`clients-filter-${v}`}
@@ -116,19 +116,19 @@ export default function Clients() {
           action={<button onClick={() => setShowNew(true)} className="pq-btn-primary" data-testid="clients-empty-new-btn"><Plus size={15} /> Create First Client</button>} />
       ) : (
         <div className="pq-card overflow-x-auto" data-testid="clients-table">
-          <table className="w-full">
-            <thead className="border-b border-[#EDE5DE] bg-[#FDFBF7]">
-              <tr><th className="pq-th">Name</th><th className="pq-th">Phone</th><th className="pq-th">WhatsApp</th><th className="pq-th">Email</th><th className="pq-th">Orders</th><th className="pq-th">Added</th></tr>
+          <table role="table" className="pq-record-table w-full">
+            <thead role="rowgroup" className="border-b border-[#EDE5DE] bg-[#FDFBF7]">
+              <tr role="row"><th scope="col" role="columnheader" className="pq-th">Name</th><th scope="col" role="columnheader" className="pq-th">Phone</th><th scope="col" role="columnheader" className="pq-th">WhatsApp</th><th scope="col" role="columnheader" className="pq-th">Email</th><th scope="col" role="columnheader" className="pq-th">Orders</th><th scope="col" role="columnheader" className="pq-th">Added</th></tr>
             </thead>
-            <tbody className="divide-y divide-[#F2EAE1]">
+            <tbody role="rowgroup" className="divide-y divide-[#F2EAE1]">
               {data.items.map((c) => (
-                <tr key={c.id} onClick={() => navigate(`/clients/${c.id}`)} className="hover:bg-[#FDFBF7] cursor-pointer transition-colors" data-testid={`client-row-${c.id}`}>
-                  <td className="pq-td font-medium text-[#2B1B17]">{c.full_name}</td>
-                  <td className="pq-td">{c.phone || "—"}</td>
-                  <td className="pq-td">{c.whatsapp || "—"}</td>
-                  <td className="pq-td">{c.email || "—"}</td>
-                  <td className="pq-td">{c.order_count}</td>
-                  <td className="pq-td">{c.created_at?.slice(0, 10)}</td>
+                <tr role="row" key={c.id} onClick={() => navigate(`/clients/${c.id}`)} className="hover:bg-[#FDFBF7] cursor-pointer transition-colors" data-testid={`client-row-${c.id}`}>
+                  <RecordCell primary className="font-medium text-[#2B1B17]"><Link to={`/clients/${c.id}`} onClick={(event) => event.stopPropagation()} className="hover:underline">{c.full_name}</Link></RecordCell>
+                  <RecordCell label="Phone">{c.phone || "—"}</RecordCell>
+                  <RecordCell label="WhatsApp">{c.whatsapp || "—"}</RecordCell>
+                  <RecordCell label="Email">{c.email || "—"}</RecordCell>
+                  <RecordCell label="Orders">{c.order_count}</RecordCell>
+                  <RecordCell label="Added">{c.created_at?.slice(0, 10)}</RecordCell>
                 </tr>
               ))}
             </tbody>

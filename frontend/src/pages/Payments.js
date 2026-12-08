@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api, { money } from "../lib/api";
-import { EmptyState, PageHeader } from "../components/ui-bits";
+import { EmptyState, PageHeader, RecordCell } from "../components/ui-bits";
 import { useAuth } from "../context/AuthContext";
 
 export default function Payments() {
@@ -74,25 +74,25 @@ export default function Payments() {
           hint="Record a payment from any order page and it will appear here with its receipt." />
       ) : (
         <div className="pq-card overflow-x-auto" data-testid="payments-table">
-          <table className="w-full">
-            <thead className="border-b border-[#EDE5DE] bg-[#FDFBF7]">
-              <tr><th className="pq-th">Date</th><th className="pq-th">Order</th><th className="pq-th">Client</th><th className="pq-th">Amount</th><th className="pq-th">Method</th><th className="pq-th">Reference</th><th className="pq-th">Notes</th><th className="pq-th">Recorded by</th><th className="pq-th">Receipt</th><th className="pq-th">Action</th></tr>
+          <table role="table" className="pq-record-table w-full">
+            <thead role="rowgroup" className="border-b border-[#EDE5DE] bg-[#FDFBF7]">
+              <tr role="row"><th scope="col" role="columnheader" className="pq-th">Date</th><th scope="col" role="columnheader" className="pq-th">Order</th><th scope="col" role="columnheader" className="pq-th">Client</th><th scope="col" role="columnheader" className="pq-th">Amount</th><th scope="col" role="columnheader" className="pq-th">Method</th><th scope="col" role="columnheader" className="pq-th">Reference</th><th scope="col" role="columnheader" className="pq-th">Notes</th><th scope="col" role="columnheader" className="pq-th">Recorded by</th><th scope="col" role="columnheader" className="pq-th">Receipt</th><th scope="col" role="columnheader" className="pq-th">Action</th></tr>
             </thead>
-            <tbody className="divide-y divide-[#F2EAE1]">
+            <tbody role="rowgroup" className="divide-y divide-[#F2EAE1]">
               {data.items.map((p) => (
-                <tr key={p.id} className="hover:bg-[#FDFBF7] transition-colors" data-testid={`payment-row-${p.id}`}>
-                  <td className="pq-td">{p.date}</td>
-                  <td className="pq-td">
+                <tr role="row" key={p.id} className="hover:bg-[#FDFBF7] transition-colors" data-testid={`payment-row-${p.id}`}>
+                  <RecordCell label="Date">{p.date}</RecordCell>
+                  <RecordCell label="Order">
                     <button onClick={() => navigate(`/orders/${p.order_id}`)} className="font-semibold text-[#B76E60] hover:underline" data-testid={`payment-order-${p.id}`}>{p.order_number}</button>
-                  </td>
-                  <td className="pq-td">{p.client_name}</td>
-                  <td className="pq-td font-medium text-[#2B1B17]">{money(p.amount)}</td>
-                  <td className="pq-td">{p.method}</td>
-                  <td className="pq-td">{p.reference || "—"}</td>
-                  <td className="pq-td">{p.notes || "—"}</td>
-                  <td className="pq-td text-xs">{p.recorded_by}</td>
-                  <td className="pq-td"><Link to={`/receipts/${p.receipt_id}`} className="text-xs text-[#B76E60] hover:underline" data-testid={`payment-receipt-${p.id}`}>View →</Link></td>
-                  <td className="pq-td">
+                  </RecordCell>
+                  <RecordCell label="Client">{p.client_name}</RecordCell>
+                  <RecordCell primary className="font-medium text-[#2B1B17]">{money(p.amount)}</RecordCell>
+                  <RecordCell label="Method">{p.method}</RecordCell>
+                  <RecordCell label="Reference">{p.reference || "—"}</RecordCell>
+                  <RecordCell label="Notes">{p.notes || "—"}</RecordCell>
+                  <RecordCell label="Recorded by" className="text-xs">{p.recorded_by}</RecordCell>
+                  <RecordCell label="Receipt"><Link to={`/receipts/${p.receipt_id}`} className="text-xs text-[#B76E60] hover:underline" data-testid={`payment-receipt-${p.id}`}>View →</Link></RecordCell>
+                  <RecordCell actions>
                     <button
                       type="button"
                       onClick={() => handleDelete(p)}
@@ -103,7 +103,7 @@ export default function Payments() {
                     >
                       {deletingId === p.id ? "Deleting…" : "Delete"}
                     </button>
-                  </td>
+                  </RecordCell>
                 </tr>
               ))}
             </tbody>

@@ -93,3 +93,168 @@
         display: none !important;
     }
 }
+
+@layer components {
+    .pq-icon-button {
+        @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[#5A483E] hover:bg-[#F2EAE1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C98E56];
+    }
+}
+
+.pq-auth-panel {
+    padding-top: max(2rem, env(safe-area-inset-top));
+    padding-bottom: max(2rem, env(safe-area-inset-bottom));
+}
+
+.pq-studio-header,
+.pq-studio-main {
+    padding-inline-start: max(1rem, env(safe-area-inset-left));
+    padding-inline-end: max(1rem, env(safe-area-inset-right));
+}
+
+.pq-studio-header {
+    padding-top: env(safe-area-inset-top);
+}
+
+.pq-studio-main {
+    padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+    overflow-wrap: anywhere;
+}
+
+.pq-mobile-menu {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+}
+
+.pq-mobile-menu > button {
+    margin-top: env(safe-area-inset-top);
+}
+
+.pq-modal {
+    max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.pq-modal-overlay {
+    padding-top: max(1rem, env(safe-area-inset-top));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+@media (min-width: 640px) {
+    .pq-studio-header,
+    .pq-studio-main {
+        padding-inline-start: max(2rem, env(safe-area-inset-left));
+        padding-inline-end: max(2rem, env(safe-area-inset-right));
+    }
+}
+
+@media screen and (max-width: 639px) {
+    .pq-input {
+        min-width: 0;
+        max-width: 100%;
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    select.pq-input {
+        appearance: none;
+        padding-right: 2.5rem;
+        background-image: linear-gradient(45deg, transparent 50%, #78665e 50%),
+                          linear-gradient(135deg, #78665e 50%, transparent 50%);
+        background-position: right 1.25rem center, right 1rem center;
+        background-size: 0.25rem 0.25rem;
+        background-repeat: no-repeat;
+    }
+
+    .pq-btn, .pq-btn-primary, .pq-btn-outline, .pq-btn-rose {
+        min-height: 44px;
+        max-width: 100%;
+    }
+
+    .pq-btn svg, .pq-btn-primary svg, .pq-btn-outline svg, .pq-btn-rose svg {
+        flex-shrink: 0;
+    }
+
+    .pq-modal {
+        padding: 1rem;
+        overflow-wrap: anywhere;
+    }
+
+    .pq-record-table, .pq-record-table tbody {
+        display: block;
+        min-width: 0;
+    }
+
+    .pq-record-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .pq-record-table tbody tr {
+        display: grid;
+        gap: 0.625rem;
+        padding: 1rem;
+    }
+
+    .pq-record-table td {
+        display: grid;
+        grid-template-columns: minmax(0, 5.75rem) minmax(0, 1fr);
+        gap: 0.75rem;
+        align-items: baseline;
+        max-width: none;
+        min-width: 0;
+        padding: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .pq-record-label {
+        color: #78665e;
+        font-size: 0.6875rem;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+
+    .pq-record-table td[data-primary] {
+        display: block;
+        order: -1;
+        font-size: 1rem;
+        color: #2b1b17;
+    }
+
+    .pq-record-table td[data-actions] {
+        display: block;
+        border-top: 1px solid #f2eae1;
+        padding-top: 0.5rem;
+    }
+
+    .pq-record-table :is(a, button) {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+
+    .pq-studio-main input:is([type="date"], [type="time"], [type="month"]) {
+        appearance: none;
+        text-align: start;
+    }
+
+    .pq-studio-main input::-webkit-date-and-time-value {
+        text-align: start;
+    }
+
+    .pq-modal input[type="file"] {
+        padding-inline: 0.5rem;
+        text-overflow: ellipsis;
+    }
+}

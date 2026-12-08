@@ -33,7 +33,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen grid lg:grid-cols-2 bg-[#FAF7F3]">
+    <div className="min-h-screen min-h-[100svh] grid lg:grid-cols-2 bg-[#FAF7F3]">
 
       {/* =========================================================
           DESKTOP BRANDING PANEL
@@ -91,14 +91,13 @@ export default function Login() {
       {/* =========================================================
           LOGIN FORM
       ========================================================= */}
-      <div className="flex items-center justify-center px-6 py-12 sm:px-12">
+      <div className="pq-auth-panel flex items-center justify-center px-5 py-8 sm:px-12 sm:py-12">
 
         <div className="w-full max-w-[380px]">
 
-          {/* Mobile branding — unchanged */}
-          <div className="lg:hidden text-center mb-10">
+          <div className="lg:hidden text-center mb-6 sm:mb-10">
 
-            <div className="mx-auto w-32 h-32 flex items-center justify-center">
+            <div className="mx-auto w-24 h-24 sm:w-32 sm:h-32 flex items-center justify-center">
               <img
                 src={`${process.env.PUBLIC_URL}/pq-icon-192.png`}
                 alt="PASTRY QUIN"
@@ -117,8 +116,8 @@ export default function Login() {
           </div>
 
           {/* Form heading — "Studio Administration" removed */}
-          <div className="mb-10">
-            <h1 className="font-serif text-[42px] leading-tight text-[#2B1917]">
+          <div className="mb-6 sm:mb-10">
+            <h1 className="font-serif text-4xl sm:text-[42px] leading-tight text-[#2B1917]">
               Welcome back
             </h1>
           </div>
@@ -126,7 +125,7 @@ export default function Login() {
           {/* Login form */}
           <form
             onSubmit={submit}
-            className="space-y-6"
+            className="space-y-5 sm:space-y-6"
             data-testid="login-form"
           >
 
@@ -146,7 +145,7 @@ export default function Login() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full h-12 px-4 rounded-lg border border-[#E3D6CE] bg-white text-[#2B1917] text-sm placeholder-[#B5A59E] outline-none transition-all duration-200 focus:border-[#B76E60] focus:ring-4 focus:ring-[#B76E60]/8"
+                className="w-full h-12 px-4 rounded-lg border border-[#E3D6CE] bg-white text-[#2B1917] text-base sm:text-sm placeholder-[#B5A59E] outline-none transition-all duration-200 focus:border-[#B76E60] focus:ring-4 focus:ring-[#B76E60]/8"
                 placeholder="you@pastryquin.com"
               />
             </div>
@@ -167,7 +166,7 @@ export default function Login() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full h-12 px-4 rounded-lg border border-[#E3D6CE] bg-white text-[#2B1917] text-sm placeholder-[#B5A59E] outline-none transition-all duration-200 focus:border-[#B76E60] focus:ring-4 focus:ring-[#B76E60]/8"
+                className="w-full h-12 px-4 rounded-lg border border-[#E3D6CE] bg-white text-[#2B1917] text-base sm:text-sm placeholder-[#B5A59E] outline-none transition-all duration-200 focus:border-[#B76E60] focus:ring-4 focus:ring-[#B76E60]/8"
                 placeholder="••••••••"
               />
             </div>

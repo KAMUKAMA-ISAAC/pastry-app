@@ -170,7 +170,15 @@ export default function ReceiptView() {
         .receipt-signatures small{font-size:9px;color:#796c64}
         .receipt-footer-brand{font-size:9px;letter-spacing:2px;color:#9b7465;margin:0}
         .receipt-footer-brand span{padding:0 5px;color:#c39a88}
-        @media(max-width:640px){.receipt-paper{padding:24px 18px}.receipt-brand{grid-template-columns:48px 1fr;gap:12px}.receipt-logo{width:46px;height:46px}.receipt-wordmark{font-size:17px;letter-spacing:1px}.receipt-tagline{letter-spacing:2px}.receipt-stamp{grid-column:1/-1;justify-self:end}.receipt-details-grid{column-gap:16px}.receipt-signatures{gap:25px}.receipt-contact{font-size:9px}}
+        @media screen and (max-width:639px){.receipt-paper{padding:24px 18px}.receipt-brand{grid-template-columns:48px 1fr;gap:12px}.receipt-logo{width:46px;height:46px}.receipt-wordmark{font-size:17px;letter-spacing:1px}.receipt-tagline{letter-spacing:2px}.receipt-stamp{grid-column:1/-1;justify-self:end}.receipt-details-grid{column-gap:16px}.receipt-signatures{gap:25px}.receipt-contact{font-size:9px}}
+        @media screen and (max-width:639px){
+          .receipt-brand{grid-template-columns:48px minmax(0,1fr)}
+          .receipt-wordmark{overflow-wrap:anywhere}
+          .receipt-amount-row{gap:10px;overflow-wrap:anywhere}
+          .receipt-amount-row strong{flex-shrink:0;max-width:56%}
+          .receipt-meta{gap:12px;overflow-wrap:anywhere}
+          .receipt-note p{overflow-wrap:anywhere}
+        }
         @media print{body{background:#fff!important}.receipt-paper{box-shadow:none;border:0;padding:12mm 10mm;margin:0;max-width:none}.no-print,nav,aside,header:not(.receipt-brand){display:none!important}.receipt-brand{grid-template-columns:58px 1fr auto}.receipt-logo{width:54px;height:54px}.receipt-details-grid{column-gap:24px}.receipt-section{break-inside:avoid}.receipt-payment-section{break-inside:avoid}.receipt-footer{break-inside:avoid}@page{size:A4;margin:10mm}}
       `}</style>
     </div>

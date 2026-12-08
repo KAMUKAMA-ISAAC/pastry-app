@@ -41,14 +41,14 @@ function FeedbackDialog({ preset, onClose, onSaved }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" data-testid="feedback-dialog">
+    <div className="pq-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4" data-testid="feedback-dialog">
       <div className="absolute inset-0 bg-[#2B1B17]/40" onClick={onClose} />
-      <form onSubmit={submit} className="relative pq-card p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-4">
+      <form onSubmit={submit} className="relative pq-card pq-modal p-6 w-full max-w-lg space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="font-serif text-xl text-[#2B1B17]">Record Feedback</h3>
-          <button type="button" onClick={onClose} className="text-[#78665E]"><X size={18} /></button>
+          <button type="button" onClick={onClose} className="pq-icon-button -my-2" aria-label="Close dialog"><X size={18} /></button>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid min-[380px]:grid-cols-2 gap-3">
           <div>
             <label className="pq-label">Client *</label>
             <select value={form.client_id} onChange={(e) => setForm({ ...form, client_id: e.target.value, order_id: "" })} className="pq-input" data-testid="feedback-client-select">
@@ -64,7 +64,7 @@ function FeedbackDialog({ preset, onClose, onSaved }) {
             </select>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid min-[380px]:grid-cols-2 gap-3">
           <div>
             <label className="pq-label">Date</label>
             <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="pq-input" data-testid="feedback-date-input" />
@@ -123,15 +123,15 @@ export default function FeedbackPage() {
       ) : (
         <div className="grid sm:grid-cols-2 gap-4" data-testid="feedback-list">
           {items.map((f) => (
-            <div key={f.id} className="pq-card p-5" data-testid={`feedback-card-${f.id}`}>
-              <div className="flex items-start justify-between mb-2">
+            <div key={f.id} className="pq-card p-4 sm:p-5" data-testid={`feedback-card-${f.id}`}>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 mb-2">
                 <div>
                   <p className="font-medium text-sm text-[#2B1B17]">{f.client_name}</p>
                   <p className="text-xs text-[#78665E]">{f.order_number || "General"} · {f.date}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="flex gap-0.5">{Array.from({ length: 5 }).map((_, i) => <Star key={i} size={12} className={i < f.rating ? "fill-[#C98E56] text-[#C98E56]" : "text-[#EDE5DE]"} />)}</div>
-                  <button onClick={() => archive(f.id)} className="text-[#B9ABA2] hover:text-[#9E2A2B]" data-testid={`feedback-archive-${f.id}`}><Archive size={14} /></button>
+                  <button onClick={() => archive(f.id)} className="pq-icon-button" aria-label="Archive feedback" data-testid={`feedback-archive-${f.id}`}><Archive size={14} /></button>
                 </div>
               </div>
               {f.feedback && <p className="text-sm text-[#4A3B32] mb-2">“{f.feedback}”</p>}

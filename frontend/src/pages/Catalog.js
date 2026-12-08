@@ -71,10 +71,10 @@ export default function Catalog({ tab }) {
         {isAdmin && <button onClick={openNew} className="pq-btn-primary" data-testid="catalog-add-btn"><Plus size={15} /> Add {tabDef.label.slice(0, -1) || "Item"}</button>}
       </PageHeader>
 
-      <div className="flex gap-2 mb-6 border-b border-[#EDE5DE] overflow-x-auto" data-testid="catalog-tabs">
+      <div className="grid grid-cols-3 gap-1 mb-5 rounded-xl bg-[#F2EAE1] p-1 sm:flex sm:flex-wrap sm:gap-2 sm:rounded-none sm:border-b sm:border-[#EDE5DE] sm:bg-transparent sm:p-0" data-testid="catalog-tabs">
         {TABS.map((t) => (
-          <button key={t.id} onClick={() => setActive(t.id)} data-testid={`catalog-tab-${t.id}`}
-            className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${active === t.id ? "border-[#2B1B17] text-[#2B1B17]" : "border-transparent text-[#78665E] hover:text-[#2B1B17]"}`}>
+          <button key={t.id} onClick={() => setActive(t.id)} data-testid={`catalog-tab-${t.id}`} aria-pressed={active === t.id}
+            className={`min-h-11 rounded-lg px-1 py-2 text-xs font-semibold leading-tight transition-colors sm:min-h-0 sm:rounded-none sm:border-b-2 sm:-mb-px sm:px-4 sm:py-2.5 sm:text-sm sm:font-medium ${active === t.id ? "bg-white text-[#2B1B17] shadow-sm sm:border-[#2B1B17] sm:bg-transparent sm:shadow-none" : "text-[#78665E] hover:text-[#2B1B17] sm:border-transparent"}`}>
             {t.label}
           </button>
         ))}
@@ -88,12 +88,12 @@ export default function Catalog({ tab }) {
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3" data-testid="catalog-grid">
           {items.map((item) => (
             <div key={item.id} className={`pq-card p-3 sm:p-5 flex flex-col ${!item.active ? "opacity-55" : ""}`} data-testid={`catalog-item-${item.id}`}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-serif text-base sm:text-lg text-[#2B1B17] break-words">{item.name}</p>
+              <div className="flex flex-col-reverse items-start gap-1 sm:flex-row sm:justify-between sm:gap-2">
+                <div className="min-w-0 max-w-full">
+                  <p className="font-serif text-base sm:text-lg text-[#2B1B17]">{item.name}</p>
                   {item.servings && <p className="text-xs text-[#78665E]">{item.servings}</p>}
-                  {item.description && <p className="text-xs text-[#78665E] mt-1 break-words">{item.description}</p>}
-                  {item.notes && <p className="text-[11px] text-[#B9ABA2] mt-1 italic break-words">{item.notes}</p>}
+                  {item.description && <p className="text-xs text-[#78665E] mt-1">{item.description}</p>}
+                  {item.notes && <p className="text-[11px] text-[#B9ABA2] mt-1 italic">{item.notes}</p>}
                 </div>
                 <span className={`text-[10px] font-bold uppercase tracking-wider shrink-0 ${item.active ? "text-[#2E5A2A]" : "text-[#9E2A2B]"}`}>
                   {item.active ? "Active" : "Inactive"}
@@ -102,7 +102,7 @@ export default function Catalog({ tab }) {
               {isAdmin && <div className="flex flex-wrap gap-1.5 mt-auto pt-4">
                 <button onClick={() => openEdit(item)} className="pq-btn-outline !py-1.5 !px-3 text-xs" data-testid={`catalog-edit-${item.id}`}><Pencil size={12} /> Edit</button>
                 <button onClick={() => toggleActive(item)} className="pq-btn-outline !py-1.5 !px-3 text-xs" data-testid={`catalog-toggle-${item.id}`}>{item.active ? "Deactivate" : "Activate"}</button>
-                <button onClick={() => remove(item)} className="pq-btn-outline !py-1.5 !px-3 text-xs !text-[#9E2A2B]" data-testid={`catalog-delete-${item.id}`}><Trash2 size={12} /></button>
+                <button onClick={() => remove(item)} className="pq-btn-outline !py-1.5 !px-3 text-xs !text-[#9E2A2B]" aria-label={`Delete ${item.name}`} data-testid={`catalog-delete-${item.id}`}><Trash2 size={12} /></button>
               </div>}
             </div>
           ))}
@@ -110,12 +110,12 @@ export default function Catalog({ tab }) {
       )}
 
       {isAdmin && editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" data-testid="catalog-dialog">
+        <div className="pq-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4" data-testid="catalog-dialog">
           <div className="absolute inset-0 bg-[#2B1B17]/40" onClick={() => setEditing(null)} />
-          <form onSubmit={save} className="relative pq-card p-6 w-full max-w-md space-y-4">
+          <form onSubmit={save} className="relative pq-card pq-modal p-6 w-full max-w-md space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-serif text-xl text-[#2B1B17]">{editing === "new" ? "Add" : "Edit"} {tabDef.label.slice(0, -1)}</h3>
-              <button type="button" onClick={() => setEditing(null)} className="text-[#78665E]"><X size={18} /></button>
+              <button type="button" onClick={() => setEditing(null)} className="pq-icon-button -my-2" aria-label="Close dialog"><X size={18} /></button>
             </div>
             <div><label className="pq-label">Name *</label><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="pq-input" data-testid="catalog-name-input" /></div>
             {tabDef.showServings && (

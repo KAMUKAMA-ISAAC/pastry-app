@@ -44,8 +44,8 @@ export default function Notifications() {
         <div className="space-y-2.5" data-testid="notifications-list">
           {data.items.map((n) => (
             <button key={n.id} onClick={() => open(n)} data-testid={`notification-${n.id}`}
-              className={`w-full text-left pq-card border-l-4 ${TYPE_STYLES[n.type] || TYPE_STYLES.info} px-5 py-4 hover:border-[#D8A49B]/50 transition-colors ${n.read ? "opacity-60" : ""}`}>
-              <div className="flex items-center justify-between gap-3">
+              className={`w-full text-left pq-card border-l-4 ${TYPE_STYLES[n.type] || TYPE_STYLES.info} px-3.5 sm:px-5 py-4 hover:border-[#D8A49B]/50 transition-colors ${n.read ? "opacity-60" : ""}`}>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <p className="text-sm font-semibold text-[#2B1B17]">{n.title}</p>
                 <p className="text-[11px] text-[#B9ABA2] shrink-0">{n.created_at?.slice(0, 16).replace("T", " ")}</p>
               </div>

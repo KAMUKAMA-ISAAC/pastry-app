@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
-  addDays, addMonths, endOfMonth, endOfWeek, format, isSameDay, isSameMonth,
+  addDays, addMonths, endOfMonth, endOfWeek, format, isSameMonth,
   isToday, startOfMonth, startOfWeek,
 } from "date-fns";
 import api from "../lib/api";
@@ -59,18 +59,6 @@ export default function CalendarPage() {
   };
 
   /* ----------------------------------------------------------------
-     Event dot — small compact indicator shown on mobile inside month grid
-  ---------------------------------------------------------------- */
-  const EventDot = ({ o }) => (
-    <button
-      onClick={() => navigate(`/orders/${o.id}`)}
-      aria-label={`${o.client_name} · ${o.cake_type}`}
-      data-testid={`cal-event-${o.order_number}`}
-      className={`w-2 h-2 rounded-full ${DOT[o.status] || "bg-[#B9ABA2]"}`}
-    />
-  );
-
-  /* ----------------------------------------------------------------
      Full event pill — used on tablet+ inside month grid, and always
      in week / day views
   ---------------------------------------------------------------- */
@@ -78,10 +66,10 @@ export default function CalendarPage() {
     <button
       onClick={() => navigate(`/orders/${o.id}`)}
       data-testid={`cal-event-${o.order_number}`}
-      className="w-full text-left flex items-center gap-1.5 rounded-md bg-white border border-[#EDE5DE] px-1.5 py-1 hover:border-[#D8A49B] transition-colors"
+      className="w-full min-h-11 sm:min-h-0 text-left flex items-center gap-1.5 rounded-md bg-white border border-[#EDE5DE] px-2 sm:px-1.5 py-1 hover:border-[#D8A49B] transition-colors"
     >
       <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${DOT[o.status] || "bg-[#B9ABA2]"}`} />
-      <span className="text-[10px] font-medium text-[#4A3B32] truncate">{o.client_name} · {o.cake_type}</span>
+      <span className="min-w-0 text-xs sm:text-[10px] font-medium text-[#4A3B32] sm:truncate">{o.client_name} · {o.cake_type}</span>
     </button>
   );
 
@@ -91,7 +79,8 @@ export default function CalendarPage() {
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="pq-input !w-full sm:!w-52 !py-2"
+          aria-label="Cake category"
+          className="pq-input sm:w-52 !py-2"
           data-testid="calendar-category-filter"
         >
           <option value="">All orders</option>
@@ -104,7 +93,8 @@ export default function CalendarPage() {
               key={v}
               onClick={() => setView(v)}
               data-testid={`calendar-view-${v}`}
-              className={`flex-1 sm:flex-none px-3.5 py-2 text-xs font-semibold capitalize transition-colors ${
+              aria-pressed={view === v}
+              className={`flex-1 min-h-11 sm:min-h-0 sm:flex-none px-3.5 py-2 text-xs font-semibold capitalize transition-colors ${
                 view === v ? "bg-[#2B1B17] text-[#FAF8F5]" : "bg-white text-[#5A483E] hover:bg-[#F5EFEA]"
               }`}
             >
@@ -115,12 +105,12 @@ export default function CalendarPage() {
       </PageHeader>
 
       {/* Month / week / day navigation */}
-      <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-5">
-        <button onClick={() => move(-1)} className="pq-btn-outline !p-2 shrink-0" data-testid="calendar-prev">
+      <div className="flex items-center gap-1.5 sm:gap-3 mb-5">
+        <button onClick={() => move(-1)} className="pq-btn-outline w-9 sm:w-auto !p-2 shrink-0" aria-label={`Previous ${view}`} data-testid="calendar-prev">
           <ChevronLeft size={16} />
         </button>
         <h2
-          className="font-serif text-lg sm:text-2xl text-[#2B1B17] flex-1 min-w-0 truncate"
+          className="font-serif text-lg sm:text-2xl leading-tight text-[#2B1B17] flex-1 min-w-0"
           data-testid="calendar-title"
         >
           {view === "month"
@@ -129,7 +119,7 @@ export default function CalendarPage() {
             ? `Week of ${format(startOfWeek(cursor), "d MMM yyyy")}`
             : format(cursor, "EEEE, d MMMM yyyy")}
         </h2>
-        <button onClick={() => move(1)} className="pq-btn-outline !p-2 shrink-0" data-testid="calendar-next">
+        <button onClick={() => move(1)} className="pq-btn-outline w-9 sm:w-auto !p-2 shrink-0" aria-label={`Next ${view}`} data-testid="calendar-next">
           <ChevronRight size={16} />
         </button>
         <button
@@ -169,34 +159,30 @@ export default function CalendarPage() {
               return (
                 <div
                   key={key}
-                  className={`relative min-h-[64px] sm:min-h-[104px] border-b border-r border-[#F2EAE1] p-1 sm:p-1.5 ${
+                  className={`relative min-w-0 sm:min-h-[104px] border-b border-r border-[#F2EAE1] sm:p-1.5 ${
                     !inMonth ? "bg-[#FAF8F5]" : ""
                   } ${today ? "bg-[#FDF6F0]" : ""}`}
                   data-testid={`cal-day-${key}`}
                 >
-                  <p
-                    className={`text-[10px] sm:text-[11px] font-semibold mb-1 px-0.5 sm:px-1 ${
-                      today
-                        ? "text-[#9E2A2B]"
-                        : inMonth
-                        ? "text-[#4A3B32]"
-                        : "text-[#C9B8AE]"
-                    }`}
+                  <button
+                    type="button"
+                    className="flex min-h-14 w-full flex-col items-center gap-1 px-0.5 py-2 sm:hidden"
+                    aria-label={`${format(d, "EEEE, MMMM d")}, ${dayOrders.length} ${dayOrders.length === 1 ? "order" : "orders"}`}
+                    onClick={() => { setCursor(d); setView("day"); }}
                   >
+                    <span className={`text-xs font-semibold ${today ? "text-[#9E2A2B]" : inMonth ? "text-[#4A3B32]" : "text-[#8C7A70]"}`}>
+                      {format(d, "d")}
+                    </span>
+                    <span aria-hidden="true" className="flex flex-wrap items-center justify-center gap-0.5">
+                      {dayOrders.slice(0, 3).map((o) => (
+                        <span key={o.id} className={`h-1.5 w-1.5 rounded-full ${DOT[o.status] || "bg-[#B9ABA2]"}`} />
+                      ))}
+                      {dayOrders.length > 3 && <span className="text-[9px] text-[#78665E]">+{dayOrders.length - 3}</span>}
+                    </span>
+                  </button>
+                  <p className={`hidden px-1 mb-1 text-[11px] font-semibold sm:block ${today ? "text-[#9E2A2B]" : inMonth ? "text-[#4A3B32]" : "text-[#C9B8AE]"}`}>
                     {format(d, "d")}
                   </p>
-
-                  {/* Mobile: show dot indicators only */}
-                  <div className="sm:hidden flex flex-wrap gap-0.5 px-0.5">
-                    {dayOrders.slice(0, 4).map((o) => (
-                      <EventDot key={o.id} o={o} />
-                    ))}
-                    {dayOrders.length > 4 && (
-                      <span className="text-[8px] text-[#B76E60] leading-none">
-                        +{dayOrders.length - 4}
-                      </span>
-                    )}
-                  </div>
 
                   {/* Tablet+: show full pills */}
                   <div className="hidden sm:block space-y-1">
@@ -225,7 +211,7 @@ export default function CalendarPage() {
             return (
               <div
                 key={key}
-                className={`pq-card p-3 min-h-[120px] sm:min-h-[160px] ${
+                className={`pq-card min-w-0 p-3 sm:min-h-[160px] ${
                   isToday(d) ? "ring-1 ring-[#C98E56]" : ""
                 }`}
               >
@@ -261,7 +247,7 @@ export default function CalendarPage() {
               <button
                 key={o.id}
                 onClick={() => navigate(`/orders/${o.id}`)}
-                className="w-full flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-4 sm:px-5 py-4 hover:bg-[#FDFBF7] text-left"
+                className="w-full flex flex-col items-start sm:flex-row sm:items-center sm:justify-between gap-2 px-4 sm:px-5 py-4 hover:bg-[#FDFBF7] text-left"
                 data-testid={`cal-day-order-${o.order_number}`}
               >
                 <div className="min-w-0">

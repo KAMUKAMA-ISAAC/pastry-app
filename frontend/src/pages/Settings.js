@@ -24,12 +24,12 @@ function StaffDialog({ onClose, onSaved, canAssignAdmin }) {
     }
   };
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" data-testid="staff-dialog">
+    <div className="pq-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4" data-testid="staff-dialog">
       <div className="absolute inset-0 bg-[#2B1B17]/40" onClick={onClose} />
-      <form onSubmit={submit} className="relative pq-card p-6 w-full max-w-md space-y-4">
+      <form onSubmit={submit} className="relative pq-card pq-modal p-6 w-full max-w-md space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="font-serif text-xl text-[#2B1B17]">Add Team Account</h3>
-          <button type="button" onClick={onClose} className="text-[#78665E]"><X size={18} /></button>
+          <button type="button" onClick={onClose} className="pq-icon-button -my-2" aria-label="Close dialog"><X size={18} /></button>
         </div>
         <div><label className="pq-label">Name *</label><input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="pq-input" data-testid="staff-name-input" /></div>
         <div><label className="pq-label">Email *</label><input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="pq-input" data-testid="staff-email-input" /></div>
@@ -109,10 +109,10 @@ export default function SettingsPage() {
     <div data-testid="settings-page" className="max-w-4xl space-y-8">
       <PageHeader eyebrow="Configuration" title="Settings" testid="settings-header" />
 
-      <section className="pq-card p-6" data-testid="settings-business">
+      <section className="pq-card p-4 sm:p-6" data-testid="settings-business">
         <p className="pq-eyebrow mb-4">Business Settings</p>
-        <div className="flex items-center gap-5 mb-5">
-          <div className="w-20 h-20 rounded-xl border border-[#EDE5DE] bg-[#FDFBF7] flex items-center justify-center overflow-hidden">
+        <div className="flex items-center gap-3 sm:gap-5 mb-5">
+          <div className="w-16 h-16 shrink-0 sm:w-20 sm:h-20 rounded-xl border border-[#EDE5DE] bg-[#FDFBF7] flex items-center justify-center overflow-hidden">
             {settings.logo_path ? (
               <img src={fileUrl(settings.logo_path)} alt="PASTRY QUIN logo" className="max-w-full max-h-full object-contain" data-testid="settings-logo-preview" />
             ) : (
@@ -137,7 +137,7 @@ export default function SettingsPage() {
         <button onClick={save} className="pq-btn-primary mt-5" data-testid="settings-save-btn">Save Settings</button>
       </section>
 
-      <section className="pq-card p-6" data-testid="settings-email">
+      <section className="pq-card p-4 sm:p-6" data-testid="settings-email">
         <p className="pq-eyebrow mb-4">Email Settings</p>
         <div className="grid sm:grid-cols-2 gap-4 text-sm">
           <div><p className="text-[11px] uppercase tracking-wider text-[#B9ABA2]">Provider</p><p className="text-[#2B1B17] mt-0.5">Managed transactional email (Resend)</p></div>
@@ -149,16 +149,16 @@ export default function SettingsPage() {
         </p>
       </section>
 
-      <section className="pq-card p-6" data-testid="settings-cake">
+      <section className="pq-card p-4 sm:p-6" data-testid="settings-cake">
         <p className="pq-eyebrow mb-4">Cake Settings</p>
         <p className="text-sm text-[#78665E] mb-4">Manage flavors, cake types, sizes and design categories used across orders and reports.</p>
-        <div className="flex gap-2.5">
+        <div className="flex flex-wrap gap-2.5">
           <Link to="/flavors" className="pq-btn-outline" data-testid="settings-manage-flavors">Manage Flavors</Link>
           <Link to="/cake-types" className="pq-btn-outline" data-testid="settings-manage-types">Manage Types & Sizes</Link>
         </div>
       </section>
 
-      <section className="pq-card p-6" data-testid="settings-admin">
+      <section className="pq-card p-4 sm:p-6" data-testid="settings-admin">
         <p className="pq-eyebrow mb-4">Admin Settings</p>
         <p className="text-sm text-[#4A3B32] mb-1">Signed in as <strong>{user?.name}</strong> ({user?.email}) · role: {user?.access_role === "administrator" ? "Administrator" : "Manager"}</p>
         <form onSubmit={changePassword} className="grid sm:grid-cols-3 gap-4 mt-4 items-end">
@@ -168,8 +168,8 @@ export default function SettingsPage() {
         </form>
       </section>
 
-      <section className="pq-card p-6" data-testid="settings-staff">
-        <div className="flex items-center justify-between mb-4">
+      <section className="pq-card p-4 sm:p-6" data-testid="settings-staff">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <p className="pq-eyebrow">{can("assignRoles") ? "User & Role Management" : "Team"}</p>
           {can("createManagerAccounts") && (
             <button onClick={() => setShowStaff(true)} className="pq-btn-outline !py-2 text-xs" data-testid="add-staff-btn"><Plus size={14} /> Add Team Account</button>
@@ -177,7 +177,7 @@ export default function SettingsPage() {
         </div>
         <div className="divide-y divide-[#F2EAE1]">
           {staff.map((s) => (
-            <div key={s.id} className="flex items-center justify-between py-3" data-testid={`staff-${s.id}`}>
+            <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-3" data-testid={`staff-${s.id}`}>
               <div>
                 <p className="text-sm font-medium text-[#2B1B17]">{s.name}</p>
                 <p className="text-xs text-[#78665E]">{s.email}</p>
@@ -186,7 +186,7 @@ export default function SettingsPage() {
                 <select
                   value={s.access_role === "administrator" ? "admin" : "manager"}
                   onChange={(e) => changeRole(s, e.target.value)}
-                  className="pq-input !w-40 !py-1.5 text-xs"
+                  className="pq-input !w-40 !py-1.5 sm:text-xs"
                   data-testid={`role-select-${s.id}`}
                 >
                   <option value="manager">Manager</option>

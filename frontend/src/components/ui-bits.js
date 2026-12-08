@@ -82,7 +82,7 @@ export function UrgencyPill({ dateNeeded, testid }) {
 
 export function EmptyState({ title, hint, action, testid }) {
   return (
-    <div data-testid={testid} className="pq-card flex flex-col items-center justify-center py-16 px-6 text-center">
+    <div data-testid={testid} className="pq-card flex flex-col items-center justify-center py-10 px-4 sm:py-16 sm:px-6 text-center">
       <div className="w-12 h-12 rounded-full bg-[#F7EBE8] flex items-center justify-center mb-4">
         <CakeSlice size={20} className="text-[#B76E60]" strokeWidth={1.5} />
       </div>
@@ -95,29 +95,38 @@ export function EmptyState({ title, hint, action, testid }) {
 
 export function PageHeader({ eyebrow, title, children, testid }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 mb-7" data-testid={testid}>
-      <div>
+    <div className="flex flex-wrap items-end justify-between gap-3 mb-5 sm:gap-4 sm:mb-7" data-testid={testid}>
+      <div className="min-w-0">
         {eyebrow && <p className="pq-eyebrow mb-1.5">{eyebrow}</p>}
         <h1 className="font-serif text-3xl sm:text-4xl font-normal tracking-tight text-[#2B1B17]">{title}</h1>
       </div>
-      {children && <div className="flex items-center gap-2.5">{children}</div>}
+      {children && <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:gap-2.5">{children}</div>}
     </div>
   );
 }
 
 export function StatCard({ label, value, sub, testid }) {
   return (
-    <div data-testid={testid} className="pq-card p-5 hover:border-[#D8A49B]/50 transition-colors">
+    <div data-testid={testid} className="pq-card min-w-0 p-3.5 sm:p-5 hover:border-[#D8A49B]/50 transition-colors">
       <p className="pq-eyebrow mb-2">{label}</p>
-      <p className="font-serif text-2xl sm:text-3xl font-light tracking-tight text-[#2B1B17]">{value}</p>
+      <p className="font-serif text-xl leading-tight sm:text-3xl font-light tracking-tight text-[#2B1B17]">{value}</p>
       {sub && <p className="text-xs text-[#78665E] mt-1">{sub}</p>}
     </div>
   );
 }
 
+export function RecordCell({ label, primary, actions, className = "", children }) {
+  return (
+    <td className={`pq-td ${className}`} role="cell" data-primary={primary || undefined} data-actions={actions || undefined}>
+      {!primary && !actions && <span aria-hidden="true" className="pq-record-label sm:hidden">{label}</span>}
+      <div className="min-w-0">{children}</div>
+    </td>
+  );
+}
+
 export function Field({ label, children, testid }) {
   return (
-    <div data-testid={testid}>
+    <div className="min-w-0" data-testid={testid}>
       <label className="pq-label">{label}</label>
       {children}
     </div>
@@ -131,7 +140,7 @@ export function MultiSelectChips({ label, options, selected, onChange, testid, e
     onChange(selected.includes(name) ? selected.filter((s) => s !== name) : [...selected, name]);
   };
   return (
-    <div data-testid={testid}>
+    <div className="min-w-0" data-testid={testid}>
       <label className="pq-label">{label}</label>
       {options.length === 0 ? (
         <p className="text-xs text-[#B9ABA2] mt-1">{emptyHint || "None active yet — add some in the catalog."}</p>
@@ -146,7 +155,7 @@ export function MultiSelectChips({ label, options, selected, onChange, testid, e
                 onClick={() => toggle(opt.name)}
                 aria-pressed={active}
                 data-testid={`${testid}-opt-${opt.id}`}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                className={`max-w-full min-h-10 sm:min-h-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
                   active ? "bg-[#2B1B17] text-[#FAF8F5] border-[#2B1B17]" : "border-[#EDE5DE] text-[#5A483E] hover:border-[#D8A49B]"
                 }`}
               >

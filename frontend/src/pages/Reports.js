@@ -8,6 +8,9 @@ import api, { money } from "../lib/api";
 import { PageHeader, StatCard } from "../components/ui-bits";
 import { useAuth } from "../context/AuthContext";
 
+const compactAmount = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+const formatAxisAmount = (value) => compactAmount.format(value);
+
 const COLORS = ["#B76E60", "#C98E56", "#7A9B6E", "#A67BA6", "#D8A49B", "#8C6D62", "#E0B589", "#5A483E"];
 
 export default function Reports() {
@@ -22,7 +25,7 @@ export default function Reports() {
   if (!r) return <div className="pq-card h-96 animate-pulse" data-testid="reports-loading" />;
 
   const ChartCard = ({ title, children, testid }) => (
-    <div className="pq-card p-4 sm:p-6" data-testid={testid}>
+    <div className="pq-card min-w-0 p-4 sm:p-6" data-testid={testid}>
       <p className="pq-eyebrow mb-4">{title}</p>
       <div className="h-56 sm:h-64">{children}</div>
     </div>
@@ -76,7 +79,7 @@ export default function Reports() {
           data-testid="reports-print-btn"
         >
           <Printer size={14} />
-          <span className="hidden sm:inline">Print</span>
+          <span>Print</span>
         </button>
       </div>
 
@@ -103,7 +106,7 @@ export default function Reports() {
             <BarChart data={r.monthly_revenue}>
               <CartesianGrid strokeDasharray="3 3" stroke="#F2EAE1" />
               <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#78665E" }} />
-              <YAxis tick={{ fontSize: 11, fill: "#78665E" }} width={40} />
+              <YAxis tickFormatter={formatAxisAmount} tick={{ fontSize: 11, fill: "#78665E" }} width={40} />
               <Tooltip formatter={(v) => money(v)} />
               <Bar dataKey="value" fill="#B76E60" radius={[6, 6, 0, 0]} />
             </BarChart>
@@ -134,7 +137,7 @@ export default function Reports() {
           <ResponsiveContainer>
             <BarChart data={r.revenue_by_type} layout="vertical">
               <CartesianGrid strokeDasharray="3 3" stroke="#F2EAE1" />
-              <XAxis type="number" tick={{ fontSize: 11, fill: "#78665E" }} />
+              <XAxis type="number" tickFormatter={formatAxisAmount} tick={{ fontSize: 11, fill: "#78665E" }} />
               <YAxis type="category" dataKey="name" width={75} tick={{ fontSize: 11, fill: "#78665E" }} />
               <Tooltip formatter={(v) => money(v)} />
               <Bar dataKey="value" fill="#7A9B6E" radius={[0, 6, 6, 0]} />
@@ -168,7 +171,7 @@ export default function Reports() {
           Client + Feedback reports
       ============================================================ */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        <div className="pq-card p-4 sm:p-6" data-testid="report-clients">
+        <div className="pq-card min-w-0 p-4 sm:p-6" data-testid="report-clients">
           <p className="pq-eyebrow mb-4">Client Reports</p>
           <div className="grid grid-cols-3 gap-3 sm:gap-4 mb-5">
             <div>
@@ -197,7 +200,7 @@ export default function Reports() {
           )}
         </div>
 
-        <div className="pq-card p-4 sm:p-6" data-testid="report-feedback">
+        <div className="pq-card min-w-0 p-4 sm:p-6" data-testid="report-feedback">
           <p className="pq-eyebrow mb-4">Feedback Reports</p>
           <div className="flex items-center gap-3 mb-4">
             <Star size={22} className="fill-[#C98E56] text-[#C98E56]" />
