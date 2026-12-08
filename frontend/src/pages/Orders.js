@@ -22,12 +22,12 @@ const ORDER_VIEWS = [
 function ordersApiQuery(params, view) {
   const query = new URLSearchParams(params);
   query.delete("view");
+  if (view !== "archived") query.delete("archived");
   if (view === "upcoming") {
     const today = todayInKampala();
     if (!query.has("date_from") || query.get("date_from") < today) {
       query.set("date_from", today);
     }
-    query.delete("archived");
   }
   return query.toString();
 }
@@ -52,7 +52,12 @@ export default function Orders() {
   }, [state]);
 
   const get = (k) => params.get(k) || "";
-  const view = get("view") === "upcoming" ? "upcoming" : ["true", "1"].includes(get("archived")) ? "archived" : "all";
+  const explicitView = get("view");
+  const archived = ["true", "1"].includes(get("archived"));
+  const defaultView = showMoney ? "upcoming" : "all";
+  const view = explicitView === "all" || explicitView === "upcoming"
+    ? explicitView
+    : archived ? "archived" : defaultView;
   const query = ordersApiQuery(params, view);
   const currentResult = result?.query === query && result.refresh === refresh ? result : null;
   const data = currentResult?.data;
@@ -62,8 +67,8 @@ export default function Orders() {
     if (nextView === view) return;
     const next = new URLSearchParams(params);
     ["view", "archived", "page", "date_from", "date_to"].forEach((key) => next.delete(key));
-    if (nextView === "upcoming") next.set("view", "upcoming");
     if (nextView === "archived") next.set("archived", "true");
+    else next.set("view", nextView);
     setParams(next);
   };
   const setParam = (k, v) => {

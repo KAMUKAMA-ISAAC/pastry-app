@@ -32,13 +32,28 @@
             content="yes"
         />
         <meta
-            name="apple-mobile-web-app-status-bar-style"
-            content="default"
-        />
-        <meta
             name="apple-mobile-web-app-title"
             content="PASTRY QUIN"
         />
+
+        <style>
+            .pq-status-surface { display: none; }
+
+            @media (max-width: 767px) {
+                /* Give WebKit an opaque viewport-edge color before React mounts. */
+                .pq-status-surface {
+                    display: block;
+                    position: fixed;
+                    inset: 0 0 auto;
+                    height: 12px;
+                    z-index: 2147483647;
+                    pointer-events: none;
+                    background-color: #FAF8F5;
+                    -webkit-background-clip: text;
+                    background-clip: text;
+                }
+            }
+        </style>
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -81,6 +96,7 @@
             You need to enable JavaScript to run this app.
         </noscript>
 
+        <div class="pq-status-surface" aria-hidden="true"></div>
         <div id="root"></div>
 
         <!--

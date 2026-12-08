@@ -186,7 +186,6 @@ export default function FinanceDashboard({ mode = "expenses" }) {
       <button onClick={exportCsv} className="pq-btn-outline"><Download size={15}/> Export CSV</button>
       <button onClick={openNew} className="pq-btn-primary"><Plus size={15}/> {isExpenses ? "Record expense" : "Record deposit"}</button>
     </PageHeader>
-    <p className="text-sm text-[#78665E] -mt-4 mb-5 sm:mb-6">{isExpenses ? "Record and reconcile business spending without changing customer order balances or payment receipts." : "Track actual bank deposits separately from customer payments and keep a clear allocation history."}</p>
 
     <div className="grid grid-cols-2 xl:grid-cols-5 gap-2.5 sm:gap-3 mb-6">
       <StatCard label={isExpenses ? "Expenses today" : "Deposited today"} value={money(data.summary?.today)} />
