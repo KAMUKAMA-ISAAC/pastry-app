@@ -86,60 +86,77 @@ const stats = showMoney ? [
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <h2 className="font-serif text-2xl text-[#2B1B17]">Upcoming Cakes</h2>
-        <Link to="/orders?view=upcoming" state={{ fromDashboard: true }} className="inline-flex min-h-11 items-center text-sm text-[#B76E60] hover:text-[#9E4A3B]" data-testid="view-all-orders-link">View all orders</Link>
-      </div>
+      <section aria-labelledby="upcoming-cakes-title">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <h2 id="upcoming-cakes-title" className="font-serif text-2xl text-[#2B1B17]">Upcoming Cakes</h2>
+          <Link to="/orders?view=upcoming" state={{ fromDashboard: true }}
+            className="inline-flex min-h-11 items-center text-sm text-[#B76E60] hover:text-[#9E4A3B]"
+            data-testid="view-all-orders-link">
+            View all orders
+          </Link>
+        </div>
 
-     {upcoming.length === 0 ? (
-        <EmptyState
-          testid="dashboard-empty-upcoming"
-          title="No upcoming cakes yet"
-          hint="When you create orders, the next cakes to bake will appear here in date order."
-          action={<Link to="/orders/new" className="pq-btn-primary" data-testid="empty-new-order-btn"><Plus size={15} /> Commission New Cake Order</Link>}
-        />
-      ) : (
-        <div className="pq-card divide-y divide-[#F2EAE1]" data-testid="dashboard-upcoming-list">
-          {upcoming.map((o) => (
-            <button
-              key={o.id}
-              onClick={() => navigate(`/orders/${o.id}`)}
-              data-testid={`upcoming-order-${o.order_number}`}
-              className="w-full flex items-start sm:items-center gap-3 sm:gap-4 px-3.5 sm:px-5 py-4 hover:bg-[#FDFBF7] transition-colors text-left"
-            >
-              <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-lg bg-[#F5EFEA] overflow-hidden shrink-0 border border-[#EDE5DE]">
-                {o.final_image ? (
-                  <img src={fileUrl(o.final_image)} alt={`${o.cake_type} cake design`} className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center font-serif text-[#C9B8AE] text-lg">PQ</div>
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <p className="font-medium text-[#2B1B17] text-sm">{o.client_name}</p>
-                  <CategoryBadge category={o.category} />
+        {upcoming.length === 0 ? (
+          <EmptyState
+            testid="dashboard-empty-upcoming"
+            title="No upcoming cakes yet"
+            hint="When you create orders, the next cakes to bake will appear here in date order."
+            action={<Link to="/orders/new" className="pq-btn-primary" data-testid="empty-new-order-btn"><Plus size={15} /> Commission New Cake Order</Link>}
+          />
+        ) : (
+          <div className="pq-card divide-y divide-[#F2EAE1]" data-testid="dashboard-upcoming-list">
+            {upcoming.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                onClick={() => navigate(`/orders/${o.id}`)}
+                data-testid={`upcoming-order-${o.order_number}`}
+                className="grid w-full grid-cols-[2.25rem_minmax(0,1fr)_auto] items-start gap-2 px-3 py-4 text-left transition-colors hover:bg-[#FDFBF7] focus-visible:-outline-offset-2 min-[375px]:grid-cols-[2.75rem_minmax(0,1fr)_auto] min-[375px]:gap-3 sm:grid-cols-[3.5rem_minmax(0,1fr)_6rem_6.75rem] sm:items-center sm:gap-4 sm:px-5 md:grid-cols-[3.5rem_minmax(0,1fr)_6rem_7.5rem_6.75rem]"
+              >
+                <div className="aspect-square w-full overflow-hidden rounded-lg border border-[#EDE5DE] bg-[#F5EFEA]">
+                  {o.final_image ? (
+                    <img src={fileUrl(o.final_image)} alt={`${o.cake_type} cake design`} className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center font-serif text-lg text-[#C9B8AE]">PQ</div>
+                  )}
                 </div>
-                <p className="text-xs text-[#78665E] mt-1 sm:truncate">
-                  {o.cake_type} · {o.flavor} · {o.size} · {o.fulfillment === "delivery" ? "Delivery" : "Pickup"}
-                </p>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:hidden">
-                  <span className="text-xs text-[#78665E]">{o.date_needed}{o.time_needed && ` · ${o.time_needed}`}</span>
+
+                <div className="contents sm:block sm:min-w-0">
+                  <div className="col-start-2 row-start-1 min-w-0 sm:flex sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1">
+                    <p className="text-sm font-medium text-[#2B1B17]">{o.client_name}</p>
+                    <div className="hidden sm:block"><CategoryBadge category={o.category} /></div>
+                  </div>
+                  <div className="col-span-2 col-start-2 row-start-2 min-w-0 sm:mt-1">
+                    <p className="text-xs leading-relaxed text-[#78665E]">
+                      {o.cake_type} · {o.flavor} · {o.size} · {o.fulfillment === "delivery" ? "Delivery" : "Pickup"}
+                    </p>
+                    <p className="mt-1 text-xs text-[#78665E] sm:hidden">
+                      <time dateTime={o.date_needed}>{o.date_needed}</time>{o.time_needed && ` · ${o.time_needed}`}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="col-start-3 row-start-1 flex flex-col items-end gap-1.5 sm:hidden">
+                  <CategoryBadge category={o.category} />
                   <UrgencyPill dateNeeded={o.date_needed} testid={`urgency-mobile-${o.order_number}`} />
                 </div>
-              </div>
-              <div className="hidden sm:block text-right mr-2">
-                <p className="text-sm font-medium text-[#2B1B17]">{o.date_needed}</p>
-                <p className="text-xs text-[#78665E]">{o.time_needed || "—"}</p>
-              </div>
-              <div className="hidden md:flex flex-col items-end gap-1.5">
-                <StatusBadge s={o.status} />
-                {showMoney && <PayBadge s={o.payment_status} />}
-              </div>
-              <div className="hidden sm:block shrink-0"><UrgencyPill dateNeeded={o.date_needed} testid={`urgency-${o.order_number}`} /></div>
-            </button>
-          ))}
-        </div>
-      )}
+
+                <div className="hidden text-right sm:block">
+                  <time dateTime={o.date_needed} className="text-sm font-medium text-[#2B1B17]">{o.date_needed}</time>
+                  <p className="text-xs text-[#78665E]">{o.time_needed || "—"}</p>
+                </div>
+                <div className="hidden flex-col items-end gap-1.5 md:flex">
+                  <StatusBadge s={o.status} />
+                  {showMoney && <PayBadge s={o.payment_status} />}
+                </div>
+                <div className="hidden justify-end text-right sm:flex">
+                  <UrgencyPill dateNeeded={o.date_needed} testid={`urgency-${o.order_number}`} />
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
