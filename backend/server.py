@@ -18,6 +18,7 @@ from routes_misc import router as misc_router
 from routes_orders import router as orders_router
 from routes_payments import router as payments_router
 from routes_finance import router as finance_router
+from routes_gallery import prepare_gallery, router as gallery_router
 from storage import init_storage, signed_url
 from permissions import can
 
@@ -33,6 +34,7 @@ api_router.include_router(clients_router)
 api_router.include_router(orders_router)
 api_router.include_router(payments_router)
 api_router.include_router(finance_router)
+api_router.include_router(gallery_router)
 api_router.include_router(catalog_router)
 api_router.include_router(misc_router)
 
@@ -165,6 +167,7 @@ async def startup():
     # RBAC: the legacy "staff" role is now called "manager" (same non-financial access).
     await db.users.update_many({"role": "staff"}, {"$set": {"role": "manager"}})
     await seed_defaults()
+    await prepare_gallery()
     try:
         init_storage()
         logger.info("Object storage initialized")

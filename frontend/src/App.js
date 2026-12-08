@@ -14,6 +14,7 @@ import CalendarPage from "./pages/CalendarPage";
 import Clients from "./pages/Clients";
 import ClientDetail from "./pages/ClientDetail";
 import Designs from "./pages/Designs";
+import Gallery from "./pages/Gallery";
 import Catalog from "./pages/Catalog";
 import Payments from "./pages/Payments";
 import FinanceDashboard from "./pages/FinanceDashboard";
@@ -68,6 +69,7 @@ function App() {
             <Route path="/clients" element={<Clients />} />
             <Route path="/clients/:id" element={<ClientDetail />} />
             <Route path="/designs" element={<Designs />} />
+            <Route path="/gallery" element={<RequirePermission perm="manageDesigns"><Gallery /></RequirePermission>} />
             <Route path="/flavors" element={<Catalog tab="flavors" />} />
             <Route path="/cake-types" element={<Catalog tab="cake-types" />} />
             <Route path="/payments" element={<RequirePermission perm="viewPayments"><Payments /></RequirePermission>} />

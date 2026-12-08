@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  LayoutDashboard, ShoppingBag, CalendarDays, Users, Images, Sparkles, Cake,
+  LayoutDashboard, ShoppingBag, CalendarDays, Users, Images, Camera, Sparkles, Cake,
   Banknote, Receipt, MessageSquare, ChartPie, Bell, Settings, Plus, Search, Landmark, Wallet,
   LogOut, Menu, X,
 } from "lucide-react";
@@ -18,6 +18,7 @@ const NAV = [
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
   { to: "/clients", label: "Clients", icon: Users },
   { to: "/designs", label: "Cake Designs", icon: Images },
+  { to: "/gallery", label: "Gallery", icon: Camera, perm: "manageDesigns" },
   { to: "/flavors", label: "Flavors", icon: Sparkles },
   { to: "/cake-types", label: "Cake Types", icon: Cake },
   { to: "/payments", label: "Payments", icon: Banknote, perm: "viewPayments" },

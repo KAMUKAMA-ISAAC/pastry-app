@@ -37,6 +37,11 @@ def put_object(path: str, data: bytes, content_type: str) -> dict:
     return {"path": path, "size": len(data)}
 
 
+def delete_object(path: str) -> None:
+    public_id, _ = _split(path)
+    cloudinary.uploader.destroy(public_id, type="authenticated", resource_type="image", invalidate=True)
+
+
 def signed_url(path: str) -> str:
     public_id, ext = _split(path)
     url, _ = cloudinary.utils.cloudinary_url(
