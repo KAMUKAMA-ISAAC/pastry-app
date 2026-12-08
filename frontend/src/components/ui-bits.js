@@ -1,4 +1,5 @@
 import { CakeSlice } from "lucide-react";
+import { todayInKampala } from "../lib/studio-date";
 
 export const STATUS_STYLES = {
   Inquiry: "bg-[#F5EFEA] text-[#4A3B32] border-[#EDE5DE]",
@@ -50,11 +51,8 @@ export function CategoryBadge({ category, testid }) {
 
 export function UrgencyPill({ dateNeeded, testid }) {
   if (!dateNeeded) return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const d = new Date(dateNeeded + "T00:00:00");
-  const days = Math.round((d - today) / 86400000);
-  if (days < 0) return null;
+  const days = (Date.parse(dateNeeded) - Date.parse(todayInKampala())) / 86_400_000;
+  if (!Number.isFinite(days) || days < 0) return null;
   if (days === 0)
     return (
       <span data-testid={testid} className="inline-flex items-center gap-1.5 rounded-full bg-[#9E2A2B] px-2.5 py-0.5 text-[11px] font-bold text-white animate-pulse">

@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Plus, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import api, { fileUrl, fmtErr, money } from "../lib/api";
+import { todayInKampala } from "../lib/studio-date";
 import { useAuth } from "../context/AuthContext";
 import { CategoryBadge, EmptyState, PageHeader, PayBadge, StatusBadge, UrgencyPill } from "../components/ui-bits";
 
@@ -17,15 +18,6 @@ const ORDER_VIEWS = [
   { id: "all", label: "All orders" },
   { id: "archived", label: "Archived" },
 ];
-
-const bakeryDateFormat = new Intl.DateTimeFormat("en", {
-  timeZone: "Africa/Kampala", year: "numeric", month: "2-digit", day: "2-digit",
-});
-
-function todayInKampala() {
-  const parts = bakeryDateFormat.formatToParts(new Date());
-  return ["year", "month", "day"].map((type) => parts.find((part) => part.type === type).value).join("-");
-}
 
 function ordersApiQuery(params, view) {
   const query = new URLSearchParams(params);
@@ -44,6 +36,7 @@ const PAYMENT_STATUSES = ["Unpaid", "Partially Paid", "Fully Paid", "Overpaid"];
 
 export default function Orders() {
   const [params, setParams] = useSearchParams();
+  const { state } = useLocation();
   const [result, setResult] = useState(null);
   const [refresh, setRefresh] = useState(0);
   const [meta, setMeta] = useState(null);
@@ -53,6 +46,10 @@ export default function Orders() {
   const navigate = useNavigate();
   const { can } = useAuth();
   const showMoney = can("viewFinancials");
+
+  useLayoutEffect(() => {
+    if (state?.fromDashboard) window.scrollTo(0, 0);
+  }, [state]);
 
   const get = (k) => params.get(k) || "";
   const view = get("view") === "upcoming" ? "upcoming" : ["true", "1"].includes(get("archived")) ? "archived" : "all";

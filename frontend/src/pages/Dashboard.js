@@ -88,7 +88,7 @@ const stats = showMoney ? [
 
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <h2 className="font-serif text-2xl text-[#2B1B17]">Upcoming Cakes</h2>
-        <Link to="/orders?view=upcoming" className="inline-flex min-h-11 items-center text-sm text-[#B76E60] hover:text-[#9E4A3B]" data-testid="view-all-orders-link">View all orders</Link>
+        <Link to="/orders?view=upcoming" state={{ fromDashboard: true }} className="inline-flex min-h-11 items-center text-sm text-[#B76E60] hover:text-[#9E4A3B]" data-testid="view-all-orders-link">View all orders</Link>
       </div>
 
      {upcoming.length === 0 ? (
