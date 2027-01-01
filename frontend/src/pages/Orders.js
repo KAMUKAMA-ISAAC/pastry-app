@@ -45,7 +45,7 @@ export default function Orders() {
   const [types, setTypes] = useState([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const navigate = useNavigate();
-  const { can } = useAuth();
+  const { can, smallCakeWorkflow } = useAuth();
   const showMoney = can("viewFinancials");
 
   useLayoutEffect(() => {
@@ -53,11 +53,12 @@ export default function Orders() {
   }, [state]);
 
   const get = (k) => params.get(k) || "";
+  const smallCakeSection = smallCakeWorkflow && get("category") === "normal";
   const explicitView = get("view");
   const archived = ["true", "1"].includes(get("archived"));
   const view = explicitView === "all" || explicitView === "upcoming"
     ? explicitView
-    : archived ? "archived" : "upcoming";
+    : archived ? "archived" : smallCakeSection ? "all" : "upcoming";
   const query = ordersApiQuery(params, view);
   const currentResult = result?.query === query && result.refresh === refresh ? result : null;
   const data = currentResult?.data;
@@ -146,16 +147,16 @@ export default function Orders() {
               view === id ? "bg-[#2B1B17] text-white" : "text-[#5A483E] hover:bg-[#F2EAE1]"
             }`}
             data-testid={`orders-view-${id}`}>
-            {label}
+            {smallCakeSection && id === "all" ? "All Small Cakes" : label}
           </button>
         ))}
       </div>
 
-      <div
-        className="grid grid-cols-3 gap-1 mb-5 rounded-xl bg-[#F2EAE1] p-1 sm:flex sm:gap-2 sm:rounded-none sm:border-b sm:border-[#EDE5DE] sm:bg-transparent sm:p-0"
+      {!smallCakeSection && <div
+        className={`${smallCakeWorkflow ? "grid-cols-2" : "grid-cols-3"} grid gap-1 mb-5 rounded-xl bg-[#F2EAE1] p-1 sm:flex sm:gap-2 sm:rounded-none sm:border-b sm:border-[#EDE5DE] sm:bg-transparent sm:p-0`}
         data-testid="orders-category-tabs"
       >
-        {TABS.filter((t) => t.id !== "normal" || canSmallCakes).map((t) => (
+        {TABS.filter((t) => t.id !== "normal" || (!smallCakeWorkflow && canSmallCakes)).map((t) => (
           <button
             key={t.id}
             onClick={() => setParam("category", t.id)}
@@ -171,7 +172,7 @@ export default function Orders() {
             <span className="hidden sm:inline">{t.label}</span>
           </button>
         ))}
-      </div>
+      </div>}
 
       {/* ============================================================
           Filters — search always visible, rest collapses on mobile
@@ -388,7 +389,7 @@ export default function Orders() {
                   <Link to={`/orders/${o.id}`} aria-label={`Open order ${o.order_number}, ${o.client_name}`}
                     className="absolute inset-0 z-10 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#8C6D62]" />
                   <div className="flex items-start gap-3">
-                    <CakePhoto path={o.final_image} orderNumber={o.order_number} className={`w-12 ${o.final_image ? "z-20" : ""}`} />
+                    <CakePhoto path={o.display_image || o.final_image} orderNumber={o.order_number} className={`w-12 ${(o.display_image || o.final_image) ? "z-20" : ""}`} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
                         <p className="text-xs font-semibold tabular-nums text-[#78665E]">{o.order_number}</p>
@@ -466,7 +467,7 @@ export default function Orders() {
                   >
                     <td className="pq-td">
                       <div className="flex items-center gap-3">
-                        <CakePhoto path={o.final_image} orderNumber={o.order_number} className="w-10" />
+                        <CakePhoto path={o.display_image || o.final_image} orderNumber={o.order_number} className="w-10" />
                         <Link to={`/orders/${o.id}`} className="font-semibold text-[#2B1B17] hover:underline">{o.order_number}</Link>
                       </div>
                     </td>
