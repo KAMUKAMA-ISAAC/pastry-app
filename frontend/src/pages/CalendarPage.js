@@ -251,7 +251,7 @@ export default function CalendarPage() {
       )}
 
       <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2" data-testid="calendar-legend">
-        {Object.values(CAKE_CATEGORIES).map(({ label, dot }) => (
+        {Object.entries(CAKE_CATEGORIES).filter(([id]) => !smallCakeWorkflow || id !== "normal").map(([, { label, dot }]) => (
           <span key={label} className="flex items-center gap-1.5 text-xs text-[#78665E]">
             <span aria-hidden="true" className={`h-2 w-2 rounded-full ${dot}`} />
             {label}
