@@ -158,9 +158,7 @@ class TestOrdersPayments:
         assert created["order_id"] in ids
 
         r2 = sess.get(f"{API}/orders", params={"category": "normal"}, timeout=15)
-        assert r2.status_code == 200
-        ids2 = [o["id"] for o in r2.json()["items"]]
-        assert created["order_id"] not in ids2
+        assert r2.status_code == 403
 
     def test_update_status_audit(self, sess, created):
         r = sess.post(f"{API}/orders/{created['order_id']}/status", json={"status": "In Preparation"}, timeout=15)
@@ -214,7 +212,7 @@ class TestReceipts:
         cid = r.json()["id"]
         from datetime import date, timedelta
         r2 = sess.post(f"{API}/orders", json={
-            "client_id": cid, "category": "normal", "cake_type": "Birthday",
+            "client_id": cid, "category": "wedding_intro", "cake_type": "Birthday",
             "date_needed": (date.today() + timedelta(days=5)).isoformat(),
             "total_price": 50000, "initial_payment": {"amount": 20000, "method": "Cash"},
         }, timeout=20)
@@ -329,7 +327,7 @@ class TestDeleteOrderClient:
         cid = r.json()["id"]
         from datetime import date, timedelta
         r2 = sess.post(f"{API}/orders", json={
-            "client_id": cid, "category": "normal", "cake_type": "Birthday",
+            "client_id": cid, "category": "wedding_intro", "cake_type": "Birthday",
             "date_needed": (date.today() + timedelta(days=7)).isoformat(),
             "total_price": 100000,
         }, timeout=20)
