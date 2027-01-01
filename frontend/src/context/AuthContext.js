@@ -23,10 +23,16 @@ export function AuthProvider({ children }) {
 
   // Permissions come from the server (/auth/me) and only drive what the UI renders;
   // the API enforces every one of them independently.
-  const can = (permission) => !!user && Array.isArray(user.permissions) && user.permissions.includes(permission);
+  const smallCakeWorkflow = user?.small_cake_workflow === true;
+  const can = (permission) => {
+    if (!user || !Array.isArray(user.permissions)) return false;
+    // The old API exposes Small Cakes through the general order permission.
+    const effective = permission === "manageSmallCakes" && !smallCakeWorkflow ? "manageOrders" : permission;
+    return user.permissions.includes(effective);
+  };
 
   return (
-    <AuthContext.Provider value={{ user, setUser, logout, can }}>
+    <AuthContext.Provider value={{ user, setUser, logout, can, smallCakeWorkflow }}>
       {children}
     </AuthContext.Provider>
   );
