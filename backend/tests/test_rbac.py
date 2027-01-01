@@ -134,8 +134,8 @@ def test_manager_cannot_set_or_change_prices(manager, admin, data):
     oid = data["order"]["id"]
     assert m.put(f"/orders/{oid}", json={"client_id": data["client"]["id"], "date_needed": "2099-01-01",
                                          "total_price": 1}).status_code == 403
-    assert m.post("/orders", json={"client_id": data["client"]["id"], "date_needed": "2099-01-01",
-                                   "total_price": 5000}).status_code == 403
+    assert m.post("/orders", json={"client_id": data["client"]["id"], "category": "wedding_intro",
+                                   "date_needed": "2099-01-01", "total_price": 5000}).status_code == 403
     assert m.post("/orders", json={"client_id": data["client"]["id"], "date_needed": "2099-01-01",
                                    "initial_payment": {"amount": 100, "method": "Cash"}}).status_code == 403
     assert admin.get(f"/orders/{oid}").json()["order"]["total_price"] == 100000
@@ -192,11 +192,15 @@ def test_manager_operational_workflow(manager, admin, data):
     assert c.status_code == 200
     created = m.post("/orders", json={"client_id": c.json()["id"], "category": "normal", "cake_type": "Birthday",
                                       "flavors": ["Chocolate"], "date_needed": "2099-02-02",
-                                      "fulfillment": "delivery", "point_of_contact": "+256 772 123456"})
+                                      "fulfillment": "delivery", "point_of_contact": "+256 772 123456",
+                                      "size": "1 kg", "total_price": 150000})
     assert created.status_code == 200, created.text
     oid = created.json()["id"]
-    assert not FINANCIAL_ORDER_KEYS & set(created.json())
-    assert m.get(f"/orders/{oid}").json()["order"]["point_of_contact"] == "+256 772 123456"
+    assert FINANCIAL_ORDER_KEYS & set(created.json()) == {"total_price"}
+    assert created.json()["total_price"] == 150000
+    detail = m.get(f"/orders/{oid}").json()["order"]
+    assert detail["point_of_contact"] == "+256 772 123456"
+    assert detail["size"] == "1 kg" and detail["total_price"] == 150000
     assert admin.get(f"/orders/{oid}").status_code == 404
     assert admin.get("/orders?category=normal").status_code == 403
     assert admin.post("/orders", json={
@@ -209,6 +213,7 @@ def test_manager_operational_workflow(manager, admin, data):
     upd = m.put(f"/orders/{oid}", json={"client_id": c.json()["id"], "date_needed": "2099-03-03",
                                         "time_needed": "10:00", "theme": "Floral"})
     assert upd.status_code == 200 and upd.json()["theme"] == "Floral"
+    assert upd.json()["total_price"] == 150000
     assert m.post(f"/orders/{oid}/status", json={"status": "Baking"}).status_code == 200
     assert m.get("/designs").status_code == 200 and m.get("/orders/upcoming").status_code == 200
     item = m.post("/catalog/flavors", json={"name": f"Flavor {uuid.uuid4().hex[:6]}"})
