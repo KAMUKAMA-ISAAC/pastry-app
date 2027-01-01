@@ -6,12 +6,14 @@ import {
   parseISO, startOfMonth, startOfWeek,
 } from "date-fns";
 import api from "../lib/api";
+import { useAuth } from "../context/AuthContext";
 import { PageHeader, CAKE_CATEGORIES, cakeCategory } from "../components/ui-bits";
 import { todayInKampala } from "../lib/studio-date";
 
 const TODAY_OUTLINE = "ring-1 ring-inset ring-[#725247] bg-[#FBF7F3]";
 
 export default function CalendarPage() {
+  const { smallCakeWorkflow } = useAuth();
   const todayKey = todayInKampala();
   const [cursor, setCursor] = useState(() => parseISO(todayInKampala()));
   const [view, setView] = useState("month");
@@ -88,7 +90,7 @@ export default function CalendarPage() {
         >
           <option value="">All orders</option>
           <option value="wedding_intro">Wedding & Introduction</option>
-          <option value="normal">Normal (Small Cakes)</option>
+          {!smallCakeWorkflow && <option value="normal">Normal (Small Cakes)</option>}
         </select>
         <div className="flex rounded-lg border border-[#EDE5DE] overflow-hidden w-full sm:w-auto">
           {["month", "week", "day"].map((v) => (
