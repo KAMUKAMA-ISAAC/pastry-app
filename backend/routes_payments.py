@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from auth import require_permission
 from db import audit, compute_payment_status, db, next_seq, notify, now_iso, selections, uid
 from emailer import send_receipt_email
+from permissions import order_scope, related_order_scope
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["payments"])
@@ -70,7 +71,7 @@ async def list_payments(order_id: str = "", page: int = 1, limit: int = 100, use
     query = {}
     if order_id:
         query["order_id"] = order_id
-    payments = await db.payments.find(query, {"_id": 0}).sort("created_at", -1).to_list(2000)
+    payments = await db.payments.find(await related_order_scope(user, **query), {"_id": 0}).sort("created_at", -1).to_list(2000)
     order_ids = list({p["order_id"] for p in payments})
     orders = await db.orders.find({"id": {"$in": order_ids}}, {"_id": 0, "id": 1, "order_number": 1, "client_id": 1}).to_list(2000)
     client_ids = list({o["client_id"] for o in orders})
@@ -88,7 +89,7 @@ async def list_payments(order_id: str = "", page: int = 1, limit: int = 100, use
 
 @router.post("/orders/{order_id}/payments")
 async def add_payment(order_id: str, body: PaymentIn, user=Depends(require_permission("managePayments"))):
-    order = await db.orders.find_one({"id": order_id}, {"_id": 0})
+    order = await db.orders.find_one(order_scope(user, id=order_id), {"_id": 0})
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     if body.amount <= 0:
@@ -106,7 +107,7 @@ async def add_payment(order_id: str, body: PaymentIn, user=Depends(require_permi
 
 @router.delete("/payments/{payment_id}")
 async def delete_payment(payment_id: str, user=Depends(require_permission("managePayments"))):
-    pay = await db.payments.find_one({"id": payment_id}, {"_id": 0})
+    pay = await db.payments.find_one(await related_order_scope(user, id=payment_id), {"_id": 0})
     if not pay:
         raise HTTPException(status_code=404, detail="Payment not found")
     # Keep the accounting ledger referentially sound: allocated funds must be reversed or corrected first.
@@ -131,8 +132,8 @@ async def delete_payment(payment_id: str, user=Depends(require_permission("manag
     return {"ok": True}
 
 
-async def _receipt_bundle(receipt_id: str):
-    receipt = await db.receipts.find_one({"id": receipt_id}, {"_id": 0})
+async def _receipt_bundle(receipt_id: str, user: dict):
+    receipt = await db.receipts.find_one(await related_order_scope(user, id=receipt_id), {"_id": 0})
     if not receipt:
         raise HTTPException(status_code=404, detail="Receipt not found")
     receipt["receipt_number"] = short_receipt_number(receipt.get("receipt_number"))
@@ -149,7 +150,7 @@ async def _receipt_bundle(receipt_id: str):
 
 @router.get("/receipts")
 async def list_receipts(user=Depends(require_permission("viewReceipts"))):
-    receipts = await db.receipts.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    receipts = await db.receipts.find(await related_order_scope(user), {"_id": 0}).sort("created_at", -1).to_list(1000)
     for receipt in receipts:
         receipt["receipt_number"] = short_receipt_number(receipt.get("receipt_number"))
     order_ids = list({r["order_id"] for r in receipts})
@@ -166,7 +167,7 @@ async def list_receipts(user=Depends(require_permission("viewReceipts"))):
 
 @router.get("/receipts/{receipt_id}")
 async def get_receipt(receipt_id: str, user=Depends(require_permission("viewReceipts"))):
-    receipt, order, client, payment, settings = await _receipt_bundle(receipt_id)
+    receipt, order, client, payment, settings = await _receipt_bundle(receipt_id, user)
     return {"receipt": receipt, "order": order, "client": client, "payment": payment, "settings": settings}
 
 
@@ -178,7 +179,7 @@ async def receipt_pdf(receipt_id: str, user=Depends(require_permission("viewRece
     from reportlab.lib.utils import ImageReader
     from reportlab.pdfgen import canvas
 
-    receipt, order, client, payment, settings = await _receipt_bundle(receipt_id)
+    receipt, order, client, payment, settings = await _receipt_bundle(receipt_id, user)
     order = order or {}
     client = client or {}
     payment = payment or {}
@@ -364,7 +365,7 @@ async def receipt_pdf(receipt_id: str, user=Depends(require_permission("viewRece
 
 @router.post("/receipts/{receipt_id}/email")
 async def email_receipt(receipt_id: str, user=Depends(require_permission("manageReceipts"))):
-    receipt, order, client, payment, settings = await _receipt_bundle(receipt_id)
+    receipt, order, client, payment, settings = await _receipt_bundle(receipt_id, user)
     if not client or not client.get("email"):
         raise HTTPException(status_code=400, detail="This client has no email address on file.")
     await send_receipt_email(client, order, payment, receipt, settings)
