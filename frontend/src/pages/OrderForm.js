@@ -19,7 +19,7 @@ export default function OrderForm() {
   const { id } = useParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
-  const { can } = useAuth();
+  const { can, smallCakeWorkflow } = useAuth();
   const canPrice = can("managePrices");
   const canPay = can("managePayments");
   const [searchParams] = useSearchParams();
@@ -27,10 +27,10 @@ export default function OrderForm() {
   const categoryFromLink = searchParams.get("category");
   const [form, setForm] = useState({
     ...EMPTY,
-    category: canSmallCakes && categoryFromLink === "normal" ? "normal" : "wedding_intro",
+    category: !smallCakeWorkflow || (canSmallCakes && categoryFromLink === "normal") ? "normal" : "wedding_intro",
     client_id: searchParams.get("client") || "",
   });
-  const smallCake = form.category === "normal" && canSmallCakes;
+  const smallCake = smallCakeWorkflow && form.category === "normal" && canSmallCakes;
   const [step, setStep] = useState(1);
   const [loaded, setLoaded] = useState(!isEdit);
   const [loadError, setLoadError] = useState(false);
@@ -201,7 +201,7 @@ export default function OrderForm() {
 
         <section className="pq-card p-4 sm:p-6" hidden={smallCake && step !== 2}>
           <p className="pq-eyebrow mb-4">{smallCake ? "Cake Details" : "Step 2 — Cake Details"}</p>
-          {!smallCake && !isEdit && canSmallCakes && <div className="grid sm:grid-cols-2 gap-4 mb-4">
+          {!smallCake && (!isEdit || !smallCakeWorkflow) && canSmallCakes && <div className="grid sm:grid-cols-2 gap-4 mb-4">
             {[
               { id: "wedding_intro", label: "Wedding & Introduction", desc: "Multi-tier couture centerpieces" },
               { id: "normal", label: "Normal (Small Cakes)", desc: "Birthdays, celebrations & bento cakes" },
