@@ -89,6 +89,9 @@ export default function OrderDetail() {
   const { order, client, payments, images, reminders, feedback, audits } = data;
   const finalImg = images.find((i) => i.kind === "final");
   const refImgs = images.filter((i) => i.kind === "reference");
+  const smallCake = order.category === "normal" && can("manageSmallCakes");
+  const coverImage = finalImg || (smallCake ? refImgs.at(-1) : undefined);
+  const orderList = smallCake ? "/small-cakes" : "/orders";
 
   const upload = async (file, kind) => {
     if (!file) return;
@@ -129,7 +132,7 @@ export default function OrderDetail() {
     try {
       await api.delete(`/orders/${id}`);
       toast.success("Order deleted");
-      navigate("/orders");
+      navigate(orderList);
     } catch (err) {
       toast.error(fmtErr(err));
     }
@@ -155,7 +158,7 @@ export default function OrderDetail() {
     <div data-testid="order-detail-page">
       <section className="pq-card mb-4 grid items-start gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,24rem)] lg:gap-6" aria-label="Order summary">
         <div className="min-w-0">
-          <Link to="/orders" className="no-print inline-block text-sm font-medium text-[#855648] hover:underline">‹ Cake Orders</Link>
+          <Link to={orderList} className="no-print inline-block text-sm font-medium text-[#855648] hover:underline">‹ {smallCake ? "Small Cakes" : "Cake Orders"}</Link>
           <p className="mt-3 text-sm font-medium text-[#78665E]" data-testid="order-number">{order.order_number}</p>
           <h1 className="mt-1 break-words font-serif text-3xl leading-tight text-[#2B1B17] sm:text-4xl">
             {client?.id ? (
@@ -179,22 +182,24 @@ export default function OrderDetail() {
       <section className="min-w-0 border-t border-[#EDE5DE] pt-5 sm:pt-6 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0" data-testid="final-design-section">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div>
-            <p className="pq-eyebrow">Final Confirmed Cake Design</p>
-            <p className="text-xs text-[#78665E] mt-1">The exact design approved by the client.</p>
+            <p className="pq-eyebrow">{smallCake ? "Cake Photo" : "Final Confirmed Cake Design"}</p>
+            {!smallCake && <p className="text-xs text-[#78665E] mt-1">The exact design approved by the client.</p>}
           </div>
           <button onClick={() => finalInput.current?.click()} className="pq-btn-outline !py-2 text-xs" data-testid="upload-final-design-btn">
             <ImagePlus size={14} /> {finalImg ? "Replace" : "Upload"}
           </button>
           <input ref={finalInput} type="file" accept="image/*" className="hidden" onChange={(e) => upload(e.target.files[0], "final")} data-testid="final-design-input" />
         </div>
-        {finalImg ? (
+        {coverImage ? (
           <div className="relative rounded-xl overflow-hidden border border-[#EDE5DE] bg-[#FAF8F5]">
-            <img src={fileUrl(finalImg.storage_path)} alt="Final confirmed cake design" className="w-full max-h-64 object-contain sm:max-h-72" data-testid="final-design-image" />
+            <img src={fileUrl(coverImage.storage_path)} alt={finalImg ? "Final confirmed cake design" : "Cake reference photo"} className="w-full max-h-64 object-contain sm:max-h-72" data-testid="final-design-image" />
             <div className="absolute top-3 right-3 flex gap-2 no-print">
-              <button onClick={() => setLightbox(finalImg.storage_path)} className="grid size-10 place-items-center rounded-lg bg-white text-[#2B1B17]" aria-label="Enlarge cake photo" data-testid="final-design-fullscreen"><Maximize2 size={15} /></button>
-              <button onClick={() => removeImage(finalImg.id)} className="grid size-10 place-items-center rounded-lg bg-white text-[#9E2A2B]" aria-label="Remove confirmed cake photo" data-testid="final-design-delete"><Trash2 size={15} /></button>
+              <button onClick={() => setLightbox(coverImage.storage_path)} className="grid size-10 place-items-center rounded-lg bg-white text-[#2B1B17]" aria-label="Enlarge cake photo" data-testid="final-design-fullscreen"><Maximize2 size={15} /></button>
+              {finalImg && <button onClick={() => removeImage(finalImg.id)} className="grid size-10 place-items-center rounded-lg bg-white text-[#9E2A2B]" aria-label="Remove confirmed cake photo" data-testid="final-design-delete"><Trash2 size={15} /></button>}
             </div>
           </div>
+        ) : smallCake ? (
+          <div className="grid min-h-44 place-items-center rounded-xl border border-[#E9DED5] bg-[#F5EFEA] font-serif text-3xl text-[#8C6D62]" aria-hidden="true">PQ</div>
         ) : (
           <button onClick={() => finalInput.current?.click()} className="w-full border-2 border-dashed border-[#EAC9C1] rounded-xl py-14 text-center hover:bg-[#FDFBF7] transition-colors" data-testid="final-design-empty">
             <ImagePlus size={22} className="mx-auto text-[#D8A49B] mb-2" />
