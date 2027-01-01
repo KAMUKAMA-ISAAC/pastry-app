@@ -79,17 +79,30 @@ def order_scope(user: dict, **query) -> dict:
     return query
 
 
+async def hidden_small_cake_ids(user: dict) -> list:
+    if can(user, "manageSmallCakes"):
+        return []
+    from db import db
+    return await db.orders.distinct("id", {"category": "normal"})
+
+
 async def related_order_scope(user: dict, **query) -> dict:
     """Apply the same visibility to collections that store only the order ID."""
-    if can(user, "manageSmallCakes"):
-        return query
-    from db import db
-    hidden = await db.orders.distinct("id", {"category": "normal"})
+    hidden = await hidden_small_cake_ids(user)
     if not hidden:
         return query
     return {"$and": [query, {"order_id": {"$nin": hidden}}]} if "order_id" in query else {
         **query, "order_id": {"$nin": hidden},
     }
+
+
+async def financial_allocation_scope(user: dict, **query) -> dict:
+    hidden_orders = await hidden_small_cake_ids(user)
+    if not hidden_orders:
+        return query
+    from db import db
+    hidden_payments = await db.payments.distinct("id", {"order_id": {"$in": hidden_orders}})
+    return {**query, "payment_id": {"$nin": hidden_payments}}
 
 
 # ---- Financial redaction (applied server-side before data leaves the API) ----
