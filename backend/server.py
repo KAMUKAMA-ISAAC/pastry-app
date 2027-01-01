@@ -20,7 +20,7 @@ from routes_payments import router as payments_router
 from routes_finance import router as finance_router
 from routes_gallery import prepare_gallery, router as gallery_router
 from storage import init_storage, signed_url
-from permissions import can, order_scope
+from permissions import can, financial_allocation_scope, order_scope
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -67,6 +67,9 @@ async def serve_file(path: str, request: Request, auth: str = Query(None)):
             raise HTTPException(status_code=404, detail="File not found")
         if (finance_expense or finance_deposit) and not can(user, "manageExpenses"):
             raise HTTPException(status_code=403, detail="Financial attachments are restricted to Administrators")
+        for record, collection in ((finance_expense, db.business_expenses), (finance_deposit, db.bank_deposits)):
+            if record and not await collection.find_one(await financial_allocation_scope(user, id=record["id"]), {"_id": 1}):
+                raise HTTPException(status_code=404, detail="File not found")
     return RedirectResponse(signed_url(path), status_code=302)
 
 
