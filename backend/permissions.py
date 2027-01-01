@@ -46,7 +46,7 @@ FINANCIAL_PERMISSIONS = frozenset({
     "exportFinancialData",
 })
 
-MANAGER_ONLY_PERMISSIONS = frozenset({"manageSmallCakes"})
+MANAGER_ONLY_PERMISSIONS = frozenset({"manageSmallCakes", "manageSmallCakePrices"})
 
 ADMIN_ONLY_PERMISSIONS = frozenset({"manageTeam", "assignRoles", "manageExpenses", "manageBankTransfers"})
 
@@ -121,11 +121,22 @@ FINANCIAL_NOTIFICATION_TYPES = ("payment", "deposit", "finance", "receipt")
 FINANCIAL_REMINDER_TYPES = ("deposit_due",)
 
 
-def redact_order(user: dict, order: dict) -> dict:
+def can_set_order_price(user: dict, category: str) -> bool:
+    if category == "normal":
+        return can(user, "manageSmallCakePrices")
+    return can(user, "managePrices")
+
+
+def redact_order(user: dict, order: dict, *, include_cake_price: bool = False) -> dict:
     """Remove money fields from an order unless the user may view financials."""
     if not can(user, "viewFinancials"):
-        for f in ORDER_FINANCIAL_FIELDS:
-            order.pop(f, None)
+        show_cake_price = (
+            include_cake_price and order.get("category") == "normal"
+            and can(user, "manageSmallCakePrices")
+        )
+        for field in ORDER_FINANCIAL_FIELDS:
+            if field != "total_price" or not show_cake_price:
+                order.pop(field, None)
     return order
 
 
