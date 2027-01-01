@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from auth import require_permission
-from permissions import order_scope, redact_orders
+from permissions import order_scope, redact_orders, related_order_scope
 from db import audit, db, now_iso, uid
 
 router = APIRouter(prefix="/clients", tags=["clients"])
@@ -74,7 +74,7 @@ async def get_client(client_id: str, user=Depends(require_permission("manageClie
         for order in orders:
             for key in ("total_price", "total_paid", "balance", "payment_status"):
                 order.pop(key, None)
-    feedback = await db.feedback.find({"client_id": client_id, "archived": {"$ne": True}}, {"_id": 0}).to_list(100)
+    feedback = await db.feedback.find(await related_order_scope(user, client_id=client_id, archived={"$ne": True}), {"_id": 0}).to_list(100)
     return {"client": client, "orders": redact_orders(user, orders), "feedback": feedback}
 
 
@@ -106,11 +106,10 @@ async def delete_client(client_id: str, user=Depends(require_permission("manageC
     client = await db.clients.find_one({"id": client_id}, {"_id": 0})
     if not client:
         raise HTTPException(status_code=404, detail="Client not found")
-    order_count = await db.orders.count_documents({"client_id": client_id})
-    if order_count > 0:
+    if await db.orders.find_one({"client_id": client_id}, {"_id": 1}):
         raise HTTPException(
             status_code=400,
-            detail=f"This client has {order_count} order(s). Delete those orders first, or archive the client instead.")
+            detail="This client has linked orders. Delete the linked orders first, or archive the client.")
     await db.clients.delete_one({"id": client_id})
     await db.feedback.delete_many({"client_id": client_id})
     await audit("Client deleted", f"Client '{client['full_name']}' permanently deleted.", user.get("email", ""))

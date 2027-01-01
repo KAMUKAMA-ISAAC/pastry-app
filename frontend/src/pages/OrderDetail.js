@@ -214,7 +214,7 @@ export default function OrderDetail() {
           {order.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
         </button>
         {can("deleteOrders") && <button onClick={deleteOrder} className="pq-btn-outline !py-2 !text-[#9E2A2B] !border-[#F5CDCD] hover:!bg-[#FDF0F0]" title="Delete order permanently" data-testid="delete-order-btn">
-          <Trash2 size={14} />
+          <Trash2 size={14} /> Delete Order
         </button>}
       </div>
 
