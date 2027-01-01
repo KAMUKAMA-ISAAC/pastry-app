@@ -176,8 +176,12 @@ export default function OrderForm() {
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Full name *"><input value={newClient.full_name} onChange={(e) => setNewClient({ ...newClient, full_name: e.target.value })} className="pq-input" data-testid="new-client-name" /></Field>
               <Field label="Phone"><input value={newClient.phone} onChange={(e) => setNewClient({ ...newClient, phone: e.target.value })} className="pq-input" data-testid="new-client-phone" /></Field>
-              <Field label="WhatsApp"><input value={newClient.whatsapp} onChange={(e) => setNewClient({ ...newClient, whatsapp: e.target.value })} className="pq-input" data-testid="new-client-whatsapp" /></Field>
-              <Field label="Email"><input type={smallCake && step !== 1 ? "text" : "email"} value={newClient.email} onChange={(e) => setNewClient({ ...newClient, email: e.target.value })} className="pq-input" data-testid="new-client-email" /></Field>
+              {!smallCake && (
+                <>
+                  <Field label="WhatsApp"><input value={newClient.whatsapp} onChange={(e) => setNewClient({ ...newClient, whatsapp: e.target.value })} className="pq-input" data-testid="new-client-whatsapp" /></Field>
+                  <Field label="Email"><input type="email" value={newClient.email} onChange={(e) => setNewClient({ ...newClient, email: e.target.value })} className="pq-input" data-testid="new-client-email" /></Field>
+                </>
+              )}
               <Field label="Address / location"><input value={newClient.address} onChange={(e) => setNewClient({ ...newClient, address: e.target.value })} className="pq-input sm:col-span-2" data-testid="new-client-address" /></Field>
             </div>
           )}
@@ -217,12 +221,14 @@ export default function OrderForm() {
                 {types.map((t) => <option key={t.id} value={t.name}>{t.name}</option>)}
               </select>
             </Field>
-            <Field label="Size">
-              <select value={form.size} onChange={(e) => set("size", e.target.value)} className="pq-input" data-testid="order-size">
-                <option value="">Select…</option>
-                {sizes.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
-              </select>
-            </Field>
+            {!smallCake && (
+              <Field label="Size">
+                <select value={form.size} onChange={(e) => set("size", e.target.value)} className="pq-input" data-testid="order-size">
+                  <option value="">Select…</option>
+                  {sizes.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
+                </select>
+              </Field>
+            )}
             {!smallCake && (<Field label="Tiers"><input type="number" min="1" value={form.tiers} onChange={(e) => set("tiers", e.target.value)} className="pq-input" data-testid="order-tiers" /></Field>)}
             <Field label="Colors"><input value={form.colors} onChange={(e) => set("colors", e.target.value)} className="pq-input" placeholder="e.g. blush, ivory" data-testid="order-colors" /></Field>
             <Field label="Theme"><input value={form.theme} onChange={(e) => set("theme", e.target.value)} className="pq-input" data-testid="order-theme" /></Field>
