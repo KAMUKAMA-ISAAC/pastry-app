@@ -91,9 +91,11 @@ async def related_order_scope(user: dict, **query) -> dict:
     hidden = await hidden_small_cake_ids(user)
     if not hidden:
         return query
-    return {"$and": [query, {"order_id": {"$nin": hidden}}]} if "order_id" in query else {
-        **query, "order_id": {"$nin": hidden},
-    }
+    if "order_id" in query:
+        if query["order_id"] in hidden:
+            return {**query, "order_id": {"$in": []}}
+        return query
+    return {**query, "order_id": {"$nin": hidden}}
 
 
 async def financial_allocation_scope(user: dict, **query) -> dict:
