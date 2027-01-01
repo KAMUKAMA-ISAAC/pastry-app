@@ -4,6 +4,7 @@ import { Archive, ArchiveRestore, CalendarDays, Check, ImagePlus, Maximize2, Pen
 import { toast } from "sonner";
 import api, { fileUrl, fmtErr, money } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
+import CakePhoto from "../components/CakePhoto";
 import { CategoryBadge, PayBadge, StatusBadge, UrgencyPill } from "../components/ui-bits";
 
 const TIMELINE = ["Inquiry", "Confirmed", "Deposit Paid", "In Preparation", "Baking", "Decorating", "Ready", "Picked Up", "Completed"];
@@ -70,7 +71,7 @@ function RecordPaymentDialog({ order, onClose, onSaved }) {
 export default function OrderDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { can } = useAuth();
+  const { can, smallCakeWorkflow } = useAuth();
   const [data, setData] = useState(null);
   const [meta, setMeta] = useState(null);
   const [showPay, setShowPay] = useState(false);
@@ -89,7 +90,8 @@ export default function OrderDetail() {
   const { order, client, payments, images, reminders, feedback, audits } = data;
   const finalImg = images.find((i) => i.kind === "final");
   const refImgs = images.filter((i) => i.kind === "reference");
-  const smallCake = order.category === "normal" && can("manageSmallCakes");
+  const smallCake = smallCakeWorkflow && order.category === "normal" && can("manageSmallCakes");
+  const History = smallCake ? "details" : "div";
   const coverImage = finalImg || (smallCake ? refImgs.at(-1) : undefined);
   const orderList = smallCake ? "/small-cakes" : "/orders";
 
@@ -156,9 +158,11 @@ export default function OrderDetail() {
 
   return (
     <div data-testid="order-detail-page">
-      <section className="pq-card mb-4 grid items-start gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,24rem)] lg:gap-6" aria-label="Order summary">
+      <section className={`pq-card mb-4 p-4 sm:p-6 ${smallCake ? "" : "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,24rem)] lg:gap-6"}`} aria-label="Order summary">
         <div className="min-w-0">
           <Link to={orderList} className="no-print inline-block text-sm font-medium text-[#855648] hover:underline">‹ {smallCake ? "Small Cakes" : "Cake Orders"}</Link>
+          <div className={smallCake ? "flex items-start justify-between gap-4" : undefined}>
+            <div className="min-w-0">
           <p className="mt-3 text-sm font-medium text-[#78665E]" data-testid="order-number">{order.order_number}</p>
           <h1 className="mt-1 break-words font-serif text-3xl leading-tight text-[#2B1B17] sm:text-4xl">
             {client?.id ? (
@@ -166,20 +170,54 @@ export default function OrderDetail() {
             ) : client?.full_name || `Order ${order.order_number}`}
           </h1>
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <CategoryBadge category={order.category} testid="order-category-badge" />
+            {!smallCake && <CategoryBadge category={order.category} testid="order-category-badge" />}
             <StatusBadge s={order.status} />
             <UrgencyPill dateNeeded={order.date_needed} testid="order-urgency" />
             {order.archived === true && <span className="text-xs font-semibold text-[#9E2A2B]">Archived</span>}
           </div>
-          <div className="mt-5 flex gap-3 rounded-xl bg-[#F5EFEA] p-3.5 text-[#2B1B17] sm:w-fit sm:pr-6">
-            <CalendarDays size={19} className="mt-0.5 shrink-0 text-[#855648]" aria-hidden="true" />
-            <div className="min-w-0">
+            </div>
+            {smallCake && (
+              <div className="mt-1 flex shrink-0 flex-col items-center gap-2">
+                <CakePhoto path={coverImage?.storage_path} orderNumber={order.order_number} className="w-20 sm:w-28" />
+                <div className="flex flex-wrap justify-center gap-2 no-print">
+                  <button type="button" onClick={() => finalInput.current?.click()}
+                    className="text-xs font-medium text-[#855648] underline underline-offset-4">
+                    {coverImage ? "Change photo" : "Add photo"}
+                  </button>
+                  {finalImg && (
+                    <button type="button" onClick={() => removeImage(finalImg.id)}
+                      className="text-xs text-[#855648]" aria-label="Remove final photo"><Trash2 size={14} /></button>
+                  )}
+                  <input ref={finalInput} type="file" accept="image/*" className="hidden"
+                    onChange={(e) => { upload(e.target.files[0], "final"); e.target.value = ""; }} />
+                </div>
+              </div>
+            )}
+          </div>
+          <div className={`mt-4 flex flex-wrap gap-x-6 gap-y-3 rounded-xl bg-[#F5EFEA] p-3.5 text-[#2B1B17] ${smallCake ? "" : "sm:w-fit sm:pr-6"}`}>
+            <div className="flex min-w-0 gap-3">
+              <CalendarDays size={19} className="mt-0.5 shrink-0 text-[#855648]" aria-hidden="true" />
+              <div className="min-w-0">
               <p className="text-xs font-medium text-[#78665E]">{fulfillmentLabel} due</p>
               <p className="mt-0.5 break-words text-sm font-semibold">{dueDate}{order.date_needed && order.time_needed && ` at ${order.time_needed}`}</p>
+              </div>
             </div>
+            {smallCake && order.fulfillment === "delivery" && order.delivery_location && (
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[#78665E]">Delivery location</p>
+                <p className="break-words text-sm font-semibold">{order.delivery_location}</p>
+              </div>
+            )}
+            {smallCake && order.point_of_contact && (
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[#78665E]">Point of Contact</p>
+                <a className="text-sm font-semibold underline underline-offset-4"
+                  href={`tel:${order.point_of_contact.replace(/[^+\d]/g, "")}`}>{order.point_of_contact}</a>
+              </div>
+            )}
           </div>
         </div>
-      <section className="min-w-0 border-t border-[#EDE5DE] pt-5 sm:pt-6 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0" data-testid="final-design-section">
+      {!smallCake && <section className="min-w-0 border-t border-[#EDE5DE] pt-5 sm:pt-6 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0" data-testid="final-design-section">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div>
             <p className="pq-eyebrow">{smallCake ? "Cake Photo" : "Final Confirmed Cake Design"}</p>
@@ -206,7 +244,7 @@ export default function OrderDetail() {
             <p className="text-sm text-[#78665E]">Upload the client-approved final design</p>
           </button>
         )}
-      </section>
+      </section>}
       </section>
       <div className="mb-5 flex flex-wrap items-center gap-2 no-print">
         <select value={order.status} onChange={(e) => setStatus(e.target.value)} aria-label="Order status" className="pq-input !w-44 !py-2" data-testid="order-status-select">
@@ -253,8 +291,8 @@ export default function OrderDetail() {
             </div>
             {(order.special_requests || order.client_instructions || order.design_notes || order.internal_notes) && (
               <div className="mt-5 pt-5 border-t border-[#F2EAE1] space-y-3">
-                {[["Special requests", order.special_requests], ["Client instructions", order.client_instructions],
-                  ["Design notes", order.design_notes], ["Internal notes", order.internal_notes]]
+                {[[smallCake ? "Notes" : "Special requests", order.special_requests], ["Client instructions", order.client_instructions],
+                  [smallCake ? "Preferred Design" : "Design notes", order.design_notes], ["Internal notes", order.internal_notes]]
                   .filter(([, v]) => v)
                   .map(([k, v]) => (
                     <div key={k}>
@@ -266,7 +304,7 @@ export default function OrderDetail() {
             )}
           </section>
 
-          <section className="pq-card order-2 p-4 sm:p-6" data-testid="fulfillment-section">
+          {!smallCake && <section className="pq-card order-2 p-4 sm:p-6" data-testid="fulfillment-section">
             <h2 className="mb-4 font-serif text-2xl text-[#2B1B17]">{fulfillmentLabel}</h2>
             <dl className="grid grid-cols-2 gap-4">
               <div>
@@ -294,7 +332,7 @@ export default function OrderDetail() {
                 </div>
               )}
             </dl>
-          </section>
+          </section>}
 
           <section className="pq-card order-4 p-4 sm:p-6" data-testid="reference-images-section">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
@@ -340,7 +378,8 @@ export default function OrderDetail() {
           </section>
         </div>
 
-        <div className="contents lg:block lg:col-span-5 lg:space-y-5">
+        <History className={smallCake ? "pq-card order-6 p-4 sm:p-6 lg:col-span-5 lg:space-y-4" : "contents lg:block lg:col-span-5 lg:space-y-5"}>
+          {smallCake && <summary className="cursor-pointer font-serif text-lg text-[#2B1B17]">Order history</summary>}
           {can("viewFinancials") && <section className="pq-card order-3 min-w-0 p-4 sm:p-6" data-testid="payment-summary-section">
             <h2 className="mb-4 font-serif text-2xl text-[#2B1B17]">Payments</h2>
             <div className="space-y-2.5 mb-5">
@@ -416,7 +455,7 @@ export default function OrderDetail() {
               </div>
             )}
           </section>
-        </div>
+        </History>
       </div>
 
       {showPay && can("managePayments") && <RecordPaymentDialog order={order} onClose={() => setShowPay(false)} onSaved={load} />}
