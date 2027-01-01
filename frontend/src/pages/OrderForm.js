@@ -39,7 +39,6 @@ export default function OrderForm() {
   const [referencePhoto, setReferencePhoto] = useState(null);
   const [referencePreview, setReferencePreview] = useState("");
   const referenceInput = useRef(null);
-  const [preferredFlavors, setPreferredFlavors] = useState(null);
   const [clients, setClients] = useState([]);
   const [flavorOpts, setFlavorOpts] = useState([]);
   const [fillingOpts, setFillingOpts] = useState([]);
@@ -138,9 +137,6 @@ export default function OrderForm() {
     };
     if (!canPrice && !canPriceSmallCake) delete payload.total_price;
     if (!smallCake) delete payload.point_of_contact;
-    if (smallCake && preferredFlavors !== null) {
-      payload.flavors = preferredFlavors.split(",").map((flavor) => flavor.trim()).filter(Boolean);
-    }
     try {
       const res = isEdit ? await api.put(`/orders/${id}`, payload) : await api.post("/orders", payload);
       toast.success(isEdit ? "Order updated" : `Order ${res.data.order_number} created`);
@@ -274,10 +270,8 @@ export default function OrderForm() {
           </div>
           {smallCake ? (
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <Field label="Preferred Flavors (optional)">
-                <input value={preferredFlavors ?? form.flavors.join(", ")}
-                  onChange={(e) => setPreferredFlavors(e.target.value)} className="pq-input" data-testid="order-preferred-flavors" />
-              </Field>
+              <MultiSelectChips label="Flavors (one or more)" options={flavorOpts} selected={form.flavors}
+                onChange={(v) => set("flavors", v)} testid="order-flavors" />
               <Field label="Preferred Design (optional)">
                 <input value={form.design_notes} onChange={(e) => set("design_notes", e.target.value)}
                   className="pq-input" data-testid="order-preferred-design" />
