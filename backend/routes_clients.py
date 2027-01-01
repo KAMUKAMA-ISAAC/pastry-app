@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from auth import require_permission
-from permissions import order_scope, redact_orders, related_order_scope
+from permissions import redact_orders, related_order_scope, shared_order_scope
 from db import audit, db, now_iso, uid
 
 router = APIRouter(prefix="/clients", tags=["clients"])
@@ -37,7 +37,7 @@ async def list_clients(q: str = "", filter: str = "all", archived: bool = False,
     clients = await db.clients.find(query, {"_id": 0}).sort("full_name", 1).to_list(2000)
     counts = {}
     async for o in db.orders.aggregate([
-        {"$match": order_scope(user, archived={"$ne": True})},
+        {"$match": shared_order_scope(user, archived={"$ne": True})},
         {"$group": {"_id": "$client_id", "n": {"$sum": 1}}},
     ]):
         counts[o["_id"]] = o["n"]
@@ -69,7 +69,7 @@ async def get_client(client_id: str, user=Depends(require_permission("manageClie
     client = await db.clients.find_one({"id": client_id}, {"_id": 0})
     if not client:
         raise HTTPException(status_code=404, detail="Client not found")
-    orders = await db.orders.find(order_scope(user, client_id=client_id), {"_id": 0}).sort("created_at", -1).to_list(500)
+    orders = await db.orders.find(shared_order_scope(user, client_id=client_id), {"_id": 0}).sort("created_at", -1).to_list(500)
     if user.get("role") != "administrator":
         for order in orders:
             for key in ("total_price", "total_paid", "balance", "payment_status"):
