@@ -103,7 +103,7 @@ def _build_field_cond(field: str, val, params: list) -> str:
         if "$nin" in val:
             items = val["$nin"]
             if items:
-                conds.append(f"NOT ({fx()} = ANY({_ph(params, [_to_text(v) for v in items])}::text[]))")
+                conds.append(f"({fx()} = ANY({_ph(params, [_to_text(v) for v in items])}::text[])) IS NOT TRUE")
         if "$gte" in val:
             conds.append(f"{fx()} >= {_ph(params, _to_text(val['$gte']))}")
         if "$gt" in val:
@@ -225,6 +225,16 @@ class Collection:
 
     def find(self, filt=None, projection=None) -> Cursor:
         return Cursor(self, filt, projection)
+
+    async def distinct(self, field: str, filt: dict | None = None) -> list[str]:
+        pool = await self._pool()
+        params = [field]
+        rows = await pool.fetch(
+            f"SELECT DISTINCT doc->>$1::text AS value FROM {self.table} "
+            f"WHERE ({build_where(filt, params)}) AND doc->>$1::text IS NOT NULL",
+            *params,
+        )
+        return [row["value"] for row in rows]
 
     async def find_one(self, filt=None, projection=None):
         results = await Cursor(self, filt, projection).limit(1).to_list(1)

@@ -1,4 +1,4 @@
-"""Role-based access control tests: Administrator keeps everything, Manager gets no financial data.
+"""Role-based access control tests: Small Cakes are Manager-only, with existing financial permissions.
 
 Runs against a live API (same convention as test_pastry_quin.py):
     REACT_APP_BACKEND_URL=http://localhost:8000 pytest tests/test_rbac.py -n 0
@@ -56,7 +56,7 @@ def manager(admin):
 def data(admin):
     """A client plus an order priced 100,000 with a 40,000 payment, created by the administrator."""
     c = admin.post("/clients", json={"full_name": f"RBAC Client {uuid.uuid4().hex[:6]}", "phone": "0700000000"}).json()
-    r = admin.post("/orders", json={"client_id": c["id"], "category": "normal", "cake_type": "Birthday",
+    r = admin.post("/orders", json={"client_id": c["id"], "category": "wedding_intro", "cake_type": "Birthday",
                                     "flavors": ["Vanilla"], "date_needed": "2099-01-01", "total_price": 100000,
                                     "initial_payment": {"amount": 40000, "method": "Cash"}})
     assert r.status_code == 200, r.text
@@ -191,11 +191,21 @@ def test_manager_operational_workflow(manager, admin, data):
     c = m.post("/clients", json={"full_name": "Mgr Client", "phone": "0711"})
     assert c.status_code == 200
     created = m.post("/orders", json={"client_id": c.json()["id"], "category": "normal", "cake_type": "Birthday",
-                                      "flavors": ["Chocolate"], "date_needed": "2099-02-02"})
+                                      "flavors": ["Chocolate"], "date_needed": "2099-02-02",
+                                      "fulfillment": "delivery", "point_of_contact": "+256 772 123456"})
     assert created.status_code == 200, created.text
     oid = created.json()["id"]
     assert not FINANCIAL_ORDER_KEYS & set(created.json())
-    assert admin.get(f"/orders/{oid}").json()["order"]["total_price"] == 0
+    assert m.get(f"/orders/{oid}").json()["order"]["point_of_contact"] == "+256 772 123456"
+    assert admin.get(f"/orders/{oid}").status_code == 404
+    assert admin.get("/orders?category=normal").status_code == 403
+    assert admin.post("/orders", json={
+        "client_id": c.json()["id"], "category": "normal", "date_needed": "2099-02-02",
+    }).status_code == 403
+    assert admin.get("/search", params={"q": created.json()["order_number"]}).json()["orders"] == []
+    assert admin.get(f"/clients/{c.json()['id']}").json()["orders"] == []
+    assert admin.post(f"/orders/{oid}/status", json={"status": "Baking"}).status_code == 404
+    assert admin.post(f"/orders/{oid}/archive").status_code == 404
     upd = m.put(f"/orders/{oid}", json={"client_id": c.json()["id"], "date_needed": "2099-03-03",
                                         "time_needed": "10:00", "theme": "Floral"})
     assert upd.status_code == 200 and upd.json()["theme"] == "Floral"
@@ -207,8 +217,8 @@ def test_manager_operational_workflow(manager, admin, data):
     assert m.get("/feedback").status_code == 200 and m.get("/notifications").status_code == 200
     assert m.put("/settings", json={"phone": "0700111222"}).status_code == 200
     assert m.post(f"/orders/{oid}/archive").status_code == 200
-    assert m.delete(f"/orders/{oid}").status_code == 403  # permanent delete is Administrator-only
-    assert admin.delete(f"/orders/{oid}").status_code == 200
+    assert admin.delete(f"/orders/{oid}").status_code == 404
+    assert m.delete(f"/orders/{oid}").status_code == 200
 
 
 def test_manager_cannot_delete_order_with_payments(manager, admin, data):

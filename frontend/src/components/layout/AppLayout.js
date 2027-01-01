@@ -14,7 +14,7 @@ const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/orders", label: "All Orders", icon: ShoppingBag, category: "" },
   { to: "/wedding-introduction-cakes", label: "Wedding & Introduction Cakes", icon: Cake, category: "wedding_intro" },
-  { to: "/small-cakes", label: "Small Cakes", icon: Cake, category: "normal" },
+  { to: "/small-cakes", label: "Small Cakes", icon: Cake, category: "normal", perm: "manageSmallCakes" },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
   { to: "/clients", label: "Clients", icon: Users },
   { to: "/designs", label: "Cake Designs", icon: Images },

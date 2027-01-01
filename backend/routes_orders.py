@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from auth import require_permission
 from db import audit, compute_payment_status, db, next_seq, notify, now_iso, selections, uid
 from permissions import (FINANCIAL_AUDIT_ACTIONS, FINANCIAL_NOTIFICATION_TYPES, FINANCIAL_REMINDER_TYPES, can,
-                         redact_order, redact_orders)
+                         order_scope, redact_order, redact_orders, related_order_scope)
 from reminders import cancel_pending_reminders, schedule_reminders
 from routes_payments import create_payment
 from storage import put_object
@@ -53,6 +53,7 @@ class OrderIn(BaseModel):
     time_needed: str = ""
     fulfillment: str = "pickup"
     delivery_location: str = ""
+    point_of_contact: str | None = None
     total_price: float | None = None  # administrators only (managePrices); omitted = unchanged / 0 on create
     status: str = "Inquiry"
     design_category: str = ""
@@ -60,6 +61,19 @@ class OrderIn(BaseModel):
     client_instructions: str = ""
     design_notes: str = ""
     initial_payment: dict | None = None
+
+
+def _contact_updates(body: OrderIn, previous: dict | None = None) -> dict:
+    if body.category != "normal":
+        return {}
+    saved = (previous or {}).get("point_of_contact") or ""
+    phone = saved if body.point_of_contact is None else body.point_of_contact.strip()
+    if phone and (len(phone) > 40 or not re.fullmatch(r"[+\d\s().-]+", phone)
+                  or not 7 <= sum(c.isdigit() for c in phone) <= 15):
+        raise HTTPException(status_code=422, detail="Enter a valid phone number for the point of contact")
+    if body.fulfillment == "delivery" and not phone and (not previous or saved):
+        raise HTTPException(status_code=422, detail="Enter the delivery recipient’s phone number")
+    return {"point_of_contact": phone}
 
 
 def _normalize_selections(body: OrderIn) -> dict:
@@ -119,7 +133,7 @@ async def orders_meta(user=Depends(require_permission("manageOrders"))):
     return {"statuses": ORDER_STATUSES,
             "payment_methods": ["Cash", "Mobile Money", "Bank", "Card", "Other"] if can(user, "viewPayments") else [],
             "categories": [{"id": "wedding_intro", "label": "Wedding & Introduction"},
-                           {"id": "normal", "label": "Normal (Small Cakes)"}]}
+                           *([{"id": "normal", "label": "Normal (Small Cakes)"}] if can(user, "manageSmallCakes") else [])]}
 
 
 @router.get("/orders")
@@ -135,6 +149,7 @@ async def list_orders(q: str = "", status: str = "", category: str = "", client_
         query["status"] = status
     if category:
         query["category"] = category
+    query = order_scope(user, **query)
     if client_id:
         query["client_id"] = client_id
     if payment_status:
@@ -187,13 +202,16 @@ async def create_order(body: OrderIn, user=Depends(require_permission("manageOrd
         raise HTTPException(status_code=400, detail="Date needed is required")
     if body.category not in ("wedding_intro", "normal"):
         raise HTTPException(status_code=400, detail="Invalid order category")
+    order_scope(user, category=body.category)
+    contact = _contact_updates(body)
     actor = user.get("email", "")
     client = await _resolve_client(body, actor)
     year = datetime.now(timezone.utc).year
     seq = await next_seq("order", year)
     order_number = f"PQ-{year}-{seq:04d}"
-    doc = body.model_dump(exclude={"new_client", "initial_payment"})
+    doc = body.model_dump(exclude={"new_client", "initial_payment", "point_of_contact"})
     doc.update(_normalize_selections(body))
+    doc.update(contact)
     doc.update({
         "id": uid(), "order_number": order_number, "client_id": client["id"],
         "order_date": date.today().isoformat(), "total_price": body.total_price or 0.0, "total_paid": 0.0,
@@ -219,8 +237,8 @@ async def create_order(body: OrderIn, user=Depends(require_permission("manageOrd
 async def upcoming_orders(user=Depends(require_permission("manageOrders"))):
     today = date.today().isoformat()
     orders = await db.orders.find(
-        {"archived": {"$ne": True}, "date_needed": {"$gte": today},
-         "status": {"$nin": list(DONE_STATUSES)}}, {"_id": 0}).sort("date_needed", 1).to_list(100)
+        order_scope(user, archived={"$ne": True}, date_needed={"$gte": today},
+                    status={"$nin": list(DONE_STATUSES)}), {"_id": 0}).sort("date_needed", 1).to_list(100)
     client_ids = list({o["client_id"] for o in orders})
     clients = await db.clients.find({"id": {"$in": client_ids}}, {"_id": 0, "id": 1, "full_name": 1}).to_list(1000)
     cmap = {c["id"]: c for c in clients}
@@ -238,7 +256,7 @@ async def upcoming_orders(user=Depends(require_permission("manageOrders"))):
 
 @router.get("/orders/{order_id}")
 async def get_order(order_id: str, user=Depends(require_permission("manageOrders"))):
-    order = await db.orders.find_one({"id": order_id}, {"_id": 0})
+    order = await db.orders.find_one(order_scope(user, id=order_id), {"_id": 0})
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     client = await db.clients.find_one({"id": order["client_id"]}, {"_id": 0})
@@ -263,11 +281,17 @@ async def get_order(order_id: str, user=Depends(require_permission("manageOrders
 async def update_order(order_id: str, body: OrderIn, user=Depends(require_permission("manageOrders"))):
     if body.total_price is not None and not can(user, "managePrices"):
         raise HTTPException(status_code=403, detail="You do not have permission to change prices")
-    order = await db.orders.find_one({"id": order_id}, {"_id": 0})
+    order = await db.orders.find_one(order_scope(user, id=order_id), {"_id": 0})
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     actor = user.get("email", "")
-    updates = body.model_dump(exclude={"new_client", "initial_payment", "client_id"})
+    if body.category not in ("normal", "wedding_intro"):
+        raise HTTPException(status_code=400, detail="Invalid order category")
+    order_scope(user, category=body.category)
+    if body.category != order.get("category", body.category):
+        raise HTTPException(status_code=400, detail="The category of a saved order cannot be changed")
+    updates = body.model_dump(exclude={"new_client", "initial_payment", "client_id", "point_of_contact"})
+    updates.update(_contact_updates(body, order))
     updates.update(_normalize_selections(body))
     if updates.get("total_price") is None:
         updates.pop("total_price", None)
@@ -280,14 +304,14 @@ async def update_order(order_id: str, body: OrderIn, user=Depends(require_permis
         updates["payment_status"] = compute_payment_status(float(updates["total_price"]), float(order.get("total_paid", 0)))
         await audit("Order price changed",
                     f"{order['order_number']} price changed to {updates['total_price']:,.0f}.", actor, order_id)
-    await db.orders.update_one({"id": order_id}, {"$set": updates})
+    await db.orders.update_one(order_scope(user, id=order_id), {"$set": updates})
     if updates.get("date_needed") and updates["date_needed"] != order.get("date_needed"):
         await cancel_pending_reminders(order_id)
-        fresh = await db.orders.find_one({"id": order_id}, {"_id": 0})
+        fresh = await db.orders.find_one(order_scope(user, id=order_id), {"_id": 0})
         client = await db.clients.find_one({"id": fresh["client_id"]}, {"_id": 0})
         await schedule_reminders(fresh, client)
     await audit("Order updated", f"Order {order['order_number']} updated.", actor, order_id)
-    fresh_order = await db.orders.find_one({"id": order_id}, {"_id": 0})
+    fresh_order = await db.orders.find_one(order_scope(user, id=order_id), {"_id": 0})
     return redact_order(user, _augment(fresh_order))
 
 
@@ -296,10 +320,10 @@ async def set_status(order_id: str, body: dict, user=Depends(require_permission(
     status = body.get("status", "")
     if status not in ORDER_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid status")
-    order = await db.orders.find_one({"id": order_id}, {"_id": 0})
+    order = await db.orders.find_one(order_scope(user, id=order_id), {"_id": 0})
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
-    await db.orders.update_one({"id": order_id}, {"$set": {"status": status}})
+    await db.orders.update_one(order_scope(user, id=order_id), {"$set": {"status": status}})
     await audit("Status changed", f"{order['order_number']} status changed from {order['status']} to {status}.",
                 user.get("email", ""), order_id)
     if status in DONE_STATUSES:
@@ -309,7 +333,9 @@ async def set_status(order_id: str, body: dict, user=Depends(require_permission(
 
 @router.post("/orders/{order_id}/archive")
 async def archive_order(order_id: str, user=Depends(require_permission("manageOrders"))):
-    await db.orders.update_one({"id": order_id}, {"$set": {"archived": True}})
+    result = await db.orders.update_one(order_scope(user, id=order_id), {"$set": {"archived": True}})
+    if not result.matched_count:
+        raise HTTPException(status_code=404, detail="Order not found")
     await cancel_pending_reminders(order_id)
     await audit("Order archived", f"Order {order_id} archived.", user.get("email", ""), order_id)
     return {"ok": True}
@@ -317,14 +343,16 @@ async def archive_order(order_id: str, user=Depends(require_permission("manageOr
 
 @router.post("/orders/{order_id}/restore")
 async def restore_order(order_id: str, user=Depends(require_permission("manageOrders"))):
-    await db.orders.update_one({"id": order_id}, {"$set": {"archived": False}})
+    result = await db.orders.update_one(order_scope(user, id=order_id), {"$set": {"archived": False}})
+    if not result.matched_count:
+        raise HTTPException(status_code=404, detail="Order not found")
     await audit("Order restored", f"Order {order_id} restored.", user.get("email", ""), order_id)
     return {"ok": True}
 
 
 @router.delete("/orders/{order_id}")
 async def delete_order(order_id: str, user=Depends(require_permission("deleteOrders"))):
-    order = await db.orders.find_one({"id": order_id}, {"_id": 0})
+    order = await db.orders.find_one(order_scope(user, id=order_id), {"_id": 0})
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     # Do not orphan financial accountability records when an order is removed.
@@ -340,20 +368,24 @@ async def delete_order(order_id: str, user=Depends(require_permission("deleteOrd
         ]
         if any(allocations):
             raise HTTPException(status_code=409, detail="This order has payments with financial allocations. Reverse or correct the linked deposits, expenses, and other uses before deleting the order.")
-    await db.orders.delete_one({"id": order_id})
+    await db.orders.delete_one(order_scope(user, id=order_id))
     await db.payments.delete_many({"order_id": order_id})
     await db.receipts.delete_many({"order_id": order_id})
     await db.order_images.update_many({"order_id": order_id}, {"$set": {"is_deleted": True}})
     await db.email_reminders.delete_many({"order_id": order_id})
     await db.feedback.update_many({"order_id": order_id}, {"$set": {"order_id": ""}})
-    await audit("Order deleted", f"Order {order['order_number']} permanently deleted.", user.get("email", ""))
+    if order.get("category") != "normal":
+        await audit("Order deleted", f"Order {order['order_number']} permanently deleted.", user.get("email", ""))
+    else:
+        await db.audit_logs.delete_many({"order_id": order_id})
+        await db.notifications.delete_many({"order_id": order_id})
     return {"ok": True}
 
 
 @router.post("/orders/{order_id}/images")
 async def upload_image(order_id: str, kind: str = "reference", file: UploadFile = File(...),
                        user=Depends(require_permission("manageOrders"))):
-    order = await db.orders.find_one({"id": order_id}, {"_id": 0})
+    order = await db.orders.find_one(order_scope(user, id=order_id), {"_id": 0})
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     if kind not in ("final", "reference"):
@@ -382,6 +414,8 @@ async def upload_image(order_id: str, kind: str = "reference", file: UploadFile 
 
 @router.delete("/orders/{order_id}/images/{image_id}")
 async def delete_image(order_id: str, image_id: str, user=Depends(require_permission("manageOrders"))):
+    if not await db.orders.find_one(order_scope(user, id=order_id), {"_id": 1}):
+        raise HTTPException(status_code=404, detail="Order not found")
     await db.order_images.update_one({"id": image_id, "order_id": order_id}, {"$set": {"is_deleted": True}})
     await audit("Image removed", f"Image removed from order {order_id}.", user.get("email", ""), order_id)
     return {"ok": True}
@@ -390,7 +424,7 @@ async def delete_image(order_id: str, image_id: str, user=Depends(require_permis
 @router.get("/designs")
 async def design_gallery(category: str = "", cake_type: str = "", flavor: str = "",
                          user=Depends(require_permission("manageDesigns"))):
-    query = {"archived": {"$ne": True}}
+    query = order_scope(user, archived={"$ne": True})
     if category:
         query["design_category"] = category
     if cake_type:
@@ -421,7 +455,7 @@ async def dashboard(user=Depends(require_permission("manageOrders"))):
     today = date.today().isoformat()
     month = today[:7]
     show_money = can(user, "viewFinancials")
-    live = {"archived": {"$ne": True}}
+    live = order_scope(user, archived={"$ne": True})
     total_clients = await db.clients.count_documents({"archived": {"$ne": True}})
     total_orders = await db.orders.count_documents(live)
     completed = await db.orders.count_documents({**live, "status": "Completed"})
@@ -437,7 +471,7 @@ async def dashboard(user=Depends(require_permission("manageOrders"))):
              "completed_orders": completed, "pending_orders": pending_orders,
              "in_progress_orders": in_progress_orders, "new_clients_this_month": new_clients}
     if show_money:
-        payments = await db.payments.find({}, {"_id": 0, "amount": 1}).to_list(10000)
+        payments = await db.payments.find(await related_order_scope(user), {"_id": 0, "amount": 1}).to_list(10000)
         open_orders = await db.orders.find(
             {**live, "status": {"$nin": ["Cancelled"]}},
             {"_id": 0, "total_price": 1, "total_paid": 1}).to_list(10000)
@@ -463,7 +497,7 @@ async def dashboard(user=Depends(require_permission("manageOrders"))):
     unread_q = {"read": False}
     if not show_money:
         unread_q["type"] = {"$nin": list(FINANCIAL_NOTIFICATION_TYPES)}
-    unread = await db.notifications.count_documents(unread_q)
+    unread = await db.notifications.count_documents(await related_order_scope(user, **unread_q))
     return {"stats": stats, "upcoming": upcoming, "unread_notifications": unread}
 
 
@@ -476,8 +510,8 @@ async def global_search(q: str = "", user=Depends(require_permission())):
         {"$or": [{"full_name": rx}, {"phone": rx}, {"whatsapp": rx}, {"email": rx}],
          "archived": {"$ne": True}}, {"_id": 0}).limit(8).to_list(8)
     orders = await db.orders.find(
-        {"$or": [{"order_number": rx}, {"flavor": rx}, {"cake_type": rx}, {"theme": rx}],
-         "archived": {"$ne": True}}, {"_id": 0}).limit(8).to_list(8)
+        order_scope(user, **{"$or": [{"order_number": rx}, {"flavor": rx}, {"cake_type": rx}, {"theme": rx}],
+                             "archived": {"$ne": True}}), {"_id": 0}).limit(8).to_list(8)
     client_ids = list({o["client_id"] for o in orders})
     cls = await db.clients.find({"id": {"$in": client_ids}}, {"_id": 0, "id": 1, "full_name": 1}).to_list(100)
     cmap = {c["id"]: c for c in cls}
@@ -504,7 +538,7 @@ async def export_csv(entity: str, user=Depends(require_permission())):
         money_cols = can(user, "viewFinancials")
         w.writerow(["Order No", "Client", "Category", "Type", "Flavor", "Filling", "Frosting", "Size", "Date Needed"]
                    + (["Total", "Paid", "Balance", "Payment Status"] if money_cols else []) + ["Status"])
-        orders = await db.orders.find({"archived": {"$ne": True}}, {"_id": 0}).to_list(10000)
+        orders = await db.orders.find(order_scope(user, archived={"$ne": True}), {"_id": 0}).to_list(10000)
         client_ids = list({o["client_id"] for o in orders})
         clients = await db.clients.find({"id": {"$in": client_ids}}, {"_id": 0, "id": 1, "full_name": 1}).to_list(10000)
         cmap = {c["id"]: c for c in clients}
@@ -520,9 +554,9 @@ async def export_csv(entity: str, user=Depends(require_permission())):
         if not can(user, "exportFinancialData"):
             raise HTTPException(status_code=403, detail="You do not have permission to export financial data")
         w.writerow(["Date", "Order", "Amount", "Method", "Reference", "Recorded By", "Notes"])
-        orders = await db.orders.find({}, {"_id": 0, "id": 1, "order_number": 1}).to_list(10000)
+        orders = await db.orders.find(order_scope(user), {"_id": 0, "id": 1, "order_number": 1}).to_list(10000)
         omap = {o["id"]: o for o in orders}
-        async for p in db.payments.find({}, {"_id": 0}):
+        async for p in db.payments.find(await related_order_scope(user), {"_id": 0}):
             w.writerow([p.get("date"), omap.get(p["order_id"], {}).get("order_number", ""),
                         p.get("amount"), p.get("method"), p.get("reference"),
                         p.get("recorded_by"), p.get("notes")])

@@ -108,6 +108,8 @@ export default function Orders() {
   };
 
   const tab = get("category");
+  const canSmallCakes = can("manageSmallCakes");
+  const newOrderUrl = tab === "normal" && canSmallCakes ? "/orders/new?category=normal" : "/orders/new";
   const categoryTitle = tab === "wedding_intro"
     ? "Wedding & Introduction Cake Orders"
     : tab === "normal"
@@ -130,7 +132,7 @@ export default function Orders() {
   return (
     <div data-testid="orders-page">
       <PageHeader title={categoryTitle} testid="orders-header">
-        <Link to="/orders/new" className="pq-btn-primary w-full sm:w-auto" data-testid="new-order-btn">
+        <Link to={newOrderUrl} className="pq-btn-primary w-full sm:w-auto" data-testid="new-order-btn">
           <Plus size={15} /> New Order
         </Link>
       </PageHeader>
@@ -153,7 +155,7 @@ export default function Orders() {
         className="grid grid-cols-3 gap-1 mb-5 rounded-xl bg-[#F2EAE1] p-1 sm:flex sm:gap-2 sm:rounded-none sm:border-b sm:border-[#EDE5DE] sm:bg-transparent sm:p-0"
         data-testid="orders-category-tabs"
       >
-        {TABS.map((t) => (
+        {TABS.filter((t) => t.id !== "normal" || canSmallCakes).map((t) => (
           <button
             key={t.id}
             onClick={() => setParam("category", t.id)}
@@ -371,7 +373,7 @@ export default function Orders() {
           testid="orders-empty"
           title={view === "upcoming" ? "No upcoming orders found" : "No orders found"}
           action={
-            <Link to="/orders/new" className="pq-btn-primary" data-testid="orders-empty-new-btn">
+            <Link to={newOrderUrl} className="pq-btn-primary" data-testid="orders-empty-new-btn">
               <Plus size={15} /> New Order
             </Link>
           }

@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from auth import require_permission
 from db import audit, db, now_iso, selections, uid
-from permissions import FINANCIAL_AUDIT_ACTIONS, FINANCIAL_NOTIFICATION_TYPES, FINANCIAL_REMINDER_TYPES, can
+from permissions import FINANCIAL_AUDIT_ACTIONS, FINANCIAL_NOTIFICATION_TYPES, FINANCIAL_REMINDER_TYPES, can, order_scope, related_order_scope
 from reminders import process_due_reminders
 from storage import put_object
 
@@ -30,7 +30,7 @@ class FeedbackIn(BaseModel):
 
 @router.get("/feedback")
 async def list_feedback(user=Depends(require_permission("manageFeedback"))):
-    items = await db.feedback.find({"archived": {"$ne": True}}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    items = await db.feedback.find(await related_order_scope(user, archived={"$ne": True}), {"_id": 0}).sort("created_at", -1).to_list(500)
     client_ids = list({f["client_id"] for f in items})
     clients = await db.clients.find({"id": {"$in": client_ids}}, {"_id": 0, "id": 1, "full_name": 1}).to_list(1000)
     order_ids = list({f["order_id"] for f in items if f.get("order_id")})
@@ -47,6 +47,7 @@ async def list_feedback(user=Depends(require_permission("manageFeedback"))):
 async def create_feedback(body: FeedbackIn, user=Depends(require_permission("manageFeedback"))):
     if not await db.clients.find_one({"id": body.client_id}):
         raise HTTPException(status_code=404, detail="Client not found")
+    await _check_feedback_order(user, body.order_id)
     doc = body.model_dump()
     doc.update({"id": uid(), "archived": False, "date": doc["date"] or date.today().isoformat(),
                 "created_at": now_iso()})
@@ -56,9 +57,15 @@ async def create_feedback(body: FeedbackIn, user=Depends(require_permission("man
     return doc
 
 
+async def _check_feedback_order(user, order_id):
+    if order_id and not await db.orders.find_one(order_scope(user, id=order_id), {"_id": 1}):
+        raise HTTPException(status_code=404, detail="Order not found")
+
+
 @router.put("/feedback/{fid}")
 async def update_feedback(fid: str, body: FeedbackIn, user=Depends(require_permission("manageFeedback"))):
-    res = await db.feedback.update_one({"id": fid}, {"$set": body.model_dump()})
+    await _check_feedback_order(user, body.order_id)
+    res = await db.feedback.update_one(await related_order_scope(user, id=fid), {"$set": body.model_dump()})
     if res.matched_count == 0:
         raise HTTPException(status_code=404, detail="Feedback not found")
     return await db.feedback.find_one({"id": fid}, {"_id": 0})
@@ -66,19 +73,20 @@ async def update_feedback(fid: str, body: FeedbackIn, user=Depends(require_permi
 
 @router.post("/feedback/{fid}/archive")
 async def archive_feedback(fid: str, user=Depends(require_permission("manageFeedback"))):
-    await db.feedback.update_one({"id": fid}, {"$set": {"archived": True}})
+    await db.feedback.update_one(await related_order_scope(user, id=fid), {"$set": {"archived": True}})
     return {"ok": True}
 
 
 # ---------- Notifications ----------
-def _notification_scope(user: dict) -> dict:
+async def _notification_scope(user: dict) -> dict:
     """Managers never see payment/deposit notifications (they carry amounts and balances)."""
-    return {} if can(user, "viewFinancials") else {"type": {"$nin": list(FINANCIAL_NOTIFICATION_TYPES)}}
+    query = {} if can(user, "viewFinancials") else {"type": {"$nin": list(FINANCIAL_NOTIFICATION_TYPES)}}
+    return await related_order_scope(user, **query)
 
 
 @router.get("/notifications")
 async def list_notifications(user=Depends(require_permission("viewNotifications"))):
-    scope = _notification_scope(user)
+    scope = await _notification_scope(user)
     items = await db.notifications.find(scope, {"_id": 0}).sort("created_at", -1).to_list(100)
     unread = await db.notifications.count_documents({**scope, "read": False})
     return {"items": items, "unread": unread}
@@ -86,13 +94,13 @@ async def list_notifications(user=Depends(require_permission("viewNotifications"
 
 @router.post("/notifications/{nid}/read")
 async def mark_read(nid: str, user=Depends(require_permission("viewNotifications"))):
-    await db.notifications.update_one({"id": nid, **_notification_scope(user)}, {"$set": {"read": True}})
+    await db.notifications.update_one({"id": nid, **(await _notification_scope(user))}, {"$set": {"read": True}})
     return {"ok": True}
 
 
 @router.post("/notifications/read-all")
 async def mark_all_read(user=Depends(require_permission("viewNotifications"))):
-    await db.notifications.update_many(_notification_scope(user), {"$set": {"read": True}})
+    await db.notifications.update_many(await _notification_scope(user), {"$set": {"read": True}})
     return {"ok": True}
 
 
@@ -102,14 +110,14 @@ async def list_reminders(order_id: str = "", user=Depends(require_permission("ma
     query = {"order_id": order_id} if order_id else {}
     if not can(user, "viewFinancials"):
         query["type"] = {"$nin": list(FINANCIAL_REMINDER_TYPES)}
-    return await db.email_reminders.find(query, {"_id": 0}).sort("scheduled_date", -1).to_list(500)
+    return await db.email_reminders.find(await related_order_scope(user, **query), {"_id": 0}).sort("scheduled_date", -1).to_list(500)
 
 
 # ---------- Audit ----------
 @router.get("/audit")
 async def list_audit(user=Depends(require_permission("manageOrders"))):
     query = {} if can(user, "viewPayments") else {"action": {"$nin": list(FINANCIAL_AUDIT_ACTIONS)}}
-    return await db.audit_logs.find(query, {"_id": 0}).sort("created_at", -1).to_list(200)
+    return await db.audit_logs.find(await related_order_scope(user, **query), {"_id": 0}).sort("created_at", -1).to_list(200)
 
 
 # ---------- Settings ----------
@@ -148,10 +156,10 @@ async def upload_logo(file: UploadFile = File(...), user=Depends(require_permiss
 @router.get("/reports/summary")
 async def reports_summary(user=Depends(require_permission("viewOperationalReports"))):
     show_money = can(user, "viewFinancialReports")
-    orders = await db.orders.find({"archived": {"$ne": True}}, {"_id": 0}).to_list(10000)
-    payments = await db.payments.find({}, {"_id": 0}).to_list(10000) if show_money else []
+    orders = await db.orders.find(order_scope(user, archived={"$ne": True}), {"_id": 0}).to_list(10000)
+    payments = await db.payments.find(await related_order_scope(user), {"_id": 0}).to_list(10000) if show_money else []
     clients = await db.clients.find({"archived": {"$ne": True}}, {"_id": 0}).to_list(10000)
-    feedback = await db.feedback.find({"archived": {"$ne": True}}, {"_id": 0}).to_list(1000)
+    feedback = await db.feedback.find(await related_order_scope(user, archived={"$ne": True}), {"_id": 0}).to_list(1000)
 
     monthly_revenue = {}
     daily_revenue = {}

@@ -270,6 +270,16 @@ export default function OrderDetail() {
                 <dt className="text-xs text-[#78665E]">Time</dt>
                 <dd className="mt-1 text-sm font-medium text-[#2B1B17]">{order.time_needed || "To be confirmed"}</dd>
               </div>
+              {order.category === "normal" && order.point_of_contact && (
+                <div className="col-span-2 border-t border-[#EDE5DE] pt-3">
+                  <dt className="text-xs text-[#78665E]">Point of Contact</dt>
+                  <dd className="mt-1 break-words text-sm font-medium text-[#2B1B17]">
+                    <a className="underline underline-offset-4" href={`tel:${order.point_of_contact.replace(/[^+\d]/g, "")}`}>
+                      {order.point_of_contact}
+                    </a>
+                  </dd>
+                </div>
+              )}
               {order.fulfillment === "delivery" && (
                 <div className="col-span-2 border-t border-[#EDE5DE] pt-3">
                   <dt className="text-xs text-[#78665E]">Location</dt>
