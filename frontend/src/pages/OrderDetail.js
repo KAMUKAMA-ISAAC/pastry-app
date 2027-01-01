@@ -141,7 +141,9 @@ export default function OrderDetail() {
     day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
   }).format(neededDate);
   const details = [
-    ["Cake type", order.cake_type], ["Size", order.size], ["Tiers", order.tiers],
+    ["Cake type", order.cake_type], ["Size", order.size],
+    ["Cake Price", order.category === "normal" && can("manageSmallCakePrices") && Number(order.total_price) > 0
+      ? money(order.total_price) : ""], ["Tiers", order.tiers],
     ["Colors", order.colors], ["Theme", order.theme], ["Message", order.message],
     ["Decorations", order.decorations], ["Quantity", order.quantity], ["Design category", order.design_category],
   ].filter(([, v]) => v !== "" && v !== null && v !== undefined);
