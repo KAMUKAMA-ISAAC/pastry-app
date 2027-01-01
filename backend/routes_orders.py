@@ -310,6 +310,8 @@ async def update_order(order_id: str, body: OrderIn, user=Depends(require_permis
     if body.category != order.get("category", body.category):
         raise HTTPException(status_code=400, detail="The category of a saved order cannot be changed")
     updates = body.model_dump(exclude={"new_client", "initial_payment", "client_id", "point_of_contact"})
+    if order.get("category") == "normal":
+        updates.pop("status", None)
     updates.update(_contact_updates(body, order))
     updates.update(_normalize_selections(body))
     if updates.get("total_price") is None:
