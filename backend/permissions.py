@@ -9,6 +9,9 @@ Everything here is derived from the user record in the database, never from the
 client. Routes enforce it with `auth.require_permission(...)`.
 """
 
+from fastapi import HTTPException
+
+
 ADMINISTRATOR = "administrator"
 MANAGER = "manager"
 
@@ -43,13 +46,15 @@ FINANCIAL_PERMISSIONS = frozenset({
     "exportFinancialData",
 })
 
+MANAGER_ONLY_PERMISSIONS = frozenset({"manageSmallCakes"})
+
 ADMIN_ONLY_PERMISSIONS = frozenset({"manageTeam", "assignRoles", "manageExpenses", "manageBankTransfers"})
 
 ALL_PERMISSIONS = OPERATIONAL_PERMISSIONS | FINANCIAL_PERMISSIONS | ADMIN_ONLY_PERMISSIONS
 
 ROLE_PERMISSIONS = {
     ADMINISTRATOR: ALL_PERMISSIONS,
-    MANAGER: OPERATIONAL_PERMISSIONS,
+    MANAGER: OPERATIONAL_PERMISSIONS | MANAGER_ONLY_PERMISSIONS,
 }
 
 
@@ -63,6 +68,28 @@ def permissions_for(user: dict) -> frozenset:
 
 def can(user: dict, permission: str) -> bool:
     return permission in permissions_for(user)
+
+
+def order_scope(user: dict, **query) -> dict:
+    """Strip small cakes from shared queries for roles outside the manager dashboard."""
+    if not can(user, "manageSmallCakes"):
+        if query.get("category") == "normal":
+            raise HTTPException(status_code=403, detail="Small Cakes access is restricted")
+        query.setdefault("category", {"$ne": "normal"})
+    return query
+
+
+async def related_order_scope(user: dict, **query) -> dict:
+    """Apply the same visibility to collections that store only the order ID."""
+    if can(user, "manageSmallCakes"):
+        return query
+    from db import db
+    hidden = await db.orders.distinct("id", {"category": "normal"})
+    if not hidden:
+        return query
+    return {"$and": [query, {"order_id": {"$nin": hidden}}]} if "order_id" in query else {
+        **query, "order_id": {"$nin": hidden},
+    }
 
 
 # ---- Financial redaction (applied server-side before data leaves the API) ----
