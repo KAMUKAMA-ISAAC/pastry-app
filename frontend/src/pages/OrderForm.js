@@ -35,6 +35,7 @@ export default function OrderForm() {
   const [loaded, setLoaded] = useState(!isEdit);
   const [loadError, setLoadError] = useState(false);
   const [referencePhoto, setReferencePhoto] = useState(null);
+  const [preferredFlavors, setPreferredFlavors] = useState(null);
   const [clients, setClients] = useState([]);
   const [flavorOpts, setFlavorOpts] = useState([]);
   const [fillingOpts, setFillingOpts] = useState([]);
@@ -119,6 +120,9 @@ export default function OrderForm() {
     };
     if (!canPrice) delete payload.total_price;
     if (!smallCake) delete payload.point_of_contact;
+    if (smallCake && preferredFlavors !== null) {
+      payload.flavors = preferredFlavors.split(",").map((flavor) => flavor.trim()).filter(Boolean);
+    }
     try {
       const res = isEdit ? await api.put(`/orders/${id}`, payload) : await api.post("/orders", payload);
       toast.success(isEdit ? "Order updated" : `Order ${res.data.order_number} created`);
@@ -243,36 +247,22 @@ export default function OrderForm() {
             {!smallCake && (<Field label="Decorations"><input value={form.decorations} onChange={(e) => set("decorations", e.target.value)} className="pq-input sm:col-span-2" data-testid="order-decorations" /></Field>)}
             <Field label={smallCake ? "Notes" : "Special requests"}><textarea value={form.special_requests} onChange={(e) => set("special_requests", e.target.value)} className="pq-input sm:col-span-3" rows={2} data-testid="order-special-requests" /></Field>
           </div>
-          <div className="grid sm:grid-cols-1 gap-4 mt-4 pt-4 border-t border-[#F2EAE1]">
-            <MultiSelectChips label={smallCake ? "Preferred flavors" : "Flavors (one or more)"} options={flavorOpts} selected={form.flavors}
-              onChange={(v) => set("flavors", v)} testid="order-flavors" />
-            {!smallCake && <>
-            <MultiSelectChips label="Fillings (one or more)" options={fillingOpts} selected={form.fillings}
-              onChange={(v) => set("fillings", v)} testid="order-fillings" />
-            <MultiSelectChips label="Frostings (one or more)" options={frostingOpts} selected={form.frostings}
-              onChange={(v) => set("frostings", v)} testid="order-frostings" />
-            </>}
-          </div>
-          {smallCake && (
-            <details className="mt-4 border-t border-[#F2EAE1] pt-4">
-              <summary className="cursor-pointer text-sm font-medium text-[#5A483E]">More cake options</summary>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <Field label="Tiers"><input type="number" min="1" value={form.tiers} onChange={(e) => set("tiers", e.target.value)} className="pq-input" data-testid="order-tiers" /></Field>
-            <Field label="Design category">
-              <select value={form.design_category} onChange={(e) => set("design_category", e.target.value)} className="pq-input" data-testid="order-design-category">
-                <option value="">Select…</option>
-                {designCats.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
-              </select>
-            </Field>
-            <Field label="Decorations"><input value={form.decorations} onChange={(e) => set("decorations", e.target.value)} className="pq-input sm:col-span-2" data-testid="order-decorations" /></Field>
-              </div>
-              <div className="mt-4 space-y-4">
-            <MultiSelectChips label="Fillings (one or more)" options={fillingOpts} selected={form.fillings}
-              onChange={(v) => set("fillings", v)} testid="order-fillings" />
-            <MultiSelectChips label="Frostings (one or more)" options={frostingOpts} selected={form.frostings}
-              onChange={(v) => set("frostings", v)} testid="order-frostings" />
-              </div>
-            </details>
+          {smallCake ? (
+            <div className="mt-4">
+              <Field label="Preferred Flavors (optional)">
+                <input value={preferredFlavors ?? form.flavors.join(", ")}
+                  onChange={(e) => setPreferredFlavors(e.target.value)} className="pq-input" data-testid="order-preferred-flavors" />
+              </Field>
+            </div>
+          ) : (
+            <div className="grid gap-4 mt-4 pt-4 border-t border-[#F2EAE1]">
+              <MultiSelectChips label="Flavors (one or more)" options={flavorOpts} selected={form.flavors}
+                onChange={(v) => set("flavors", v)} testid="order-flavors" />
+              <MultiSelectChips label="Fillings (one or more)" options={fillingOpts} selected={form.fillings}
+                onChange={(v) => set("fillings", v)} testid="order-fillings" />
+              <MultiSelectChips label="Frostings (one or more)" options={frostingOpts} selected={form.frostings}
+                onChange={(v) => set("frostings", v)} testid="order-frostings" />
+            </div>
           )}
           {smallCake && (
             <div className="mt-4 border-t border-[#F2EAE1] pt-4">
