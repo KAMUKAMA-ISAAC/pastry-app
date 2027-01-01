@@ -1,6 +1,7 @@
 import asyncio
 import csv
 import io
+import math
 import re
 import uuid
 from datetime import date, datetime, timezone
@@ -12,7 +13,7 @@ from pydantic import BaseModel
 from auth import require_permission
 from db import audit, compute_payment_status, db, next_seq, notify, now_iso, selections, uid
 from permissions import (FINANCIAL_AUDIT_ACTIONS, FINANCIAL_NOTIFICATION_TYPES, FINANCIAL_REMINDER_TYPES, can,
-                         order_scope, redact_order, redact_orders, related_order_scope)
+                         can_set_order_price, order_scope, redact_order, redact_orders, related_order_scope)
 from reminders import cancel_pending_reminders, schedule_reminders
 from routes_payments import create_payment
 from storage import put_object
@@ -54,7 +55,7 @@ class OrderIn(BaseModel):
     fulfillment: str = "pickup"
     delivery_location: str = ""
     point_of_contact: str | None = None
-    total_price: float | None = None  # administrators only (managePrices); omitted = unchanged / 0 on create
+    total_price: float | None = None  # omitted = unchanged / 0 on create
     status: str = "Inquiry"
     design_category: str = ""
     internal_notes: str = ""
@@ -74,6 +75,15 @@ def _contact_updates(body: OrderIn, previous: dict | None = None) -> dict:
     if body.fulfillment == "delivery" and not phone and (not previous or saved):
         raise HTTPException(status_code=422, detail="Enter the delivery recipient’s phone number")
     return {"point_of_contact": phone}
+
+
+def _validate_price(user, category, price):
+    if price is None:
+        return
+    if not can_set_order_price(user, category):
+        raise HTTPException(status_code=403, detail="You do not have permission to set prices")
+    if category == "normal" and (not math.isfinite(price) or price < 0):
+        raise HTTPException(status_code=422, detail="Enter a valid cake price")
 
 
 def _normalize_selections(body: OrderIn) -> dict:
@@ -194,8 +204,6 @@ async def list_orders(q: str = "", status: str = "", category: str = "", client_
 
 @router.post("/orders")
 async def create_order(body: OrderIn, user=Depends(require_permission("manageOrders"))):
-    if body.total_price is not None and not can(user, "managePrices"):
-        raise HTTPException(status_code=403, detail="You do not have permission to set prices")
     if body.initial_payment and not can(user, "managePayments"):
         raise HTTPException(status_code=403, detail="You do not have permission to record payments")
     if not body.date_needed:
@@ -203,6 +211,7 @@ async def create_order(body: OrderIn, user=Depends(require_permission("manageOrd
     if body.category not in ("wedding_intro", "normal"):
         raise HTTPException(status_code=400, detail="Invalid order category")
     order_scope(user, category=body.category)
+    _validate_price(user, body.category, body.total_price)
     contact = _contact_updates(body)
     actor = user.get("email", "")
     client = await _resolve_client(body, actor)
@@ -230,7 +239,7 @@ async def create_order(body: OrderIn, user=Depends(require_permission("manageOrd
     await audit("Order created", f"Order {order_number} created for {client['full_name']}.", actor, doc["id"])
     await notify("New order", f"{order_number} — {client['full_name']} · {doc.get('cake_type', '')} needed {doc['date_needed']}.", "order", doc["id"])
     doc.pop("_id", None)
-    return redact_order(user, _augment(doc))
+    return redact_order(user, _augment(doc), include_cake_price=True)
 
 
 @router.get("/orders/upcoming")
@@ -272,15 +281,13 @@ async def get_order(order_id: str, user=Depends(require_permission("manageOrders
         audits = [a for a in audits if a.get("action") not in FINANCIAL_AUDIT_ACTIONS]
     order["balance"] = round(float(order.get("total_price", 0)) - float(order.get("total_paid", 0)), 2)
     _augment(order)
-    redact_order(user, order)
+    redact_order(user, order, include_cake_price=True)
     return {"order": order, "client": client, "payments": payments, "images": images,
             "reminders": reminders, "feedback": feedback, "audits": audits}
 
 
 @router.put("/orders/{order_id}")
 async def update_order(order_id: str, body: OrderIn, user=Depends(require_permission("manageOrders"))):
-    if body.total_price is not None and not can(user, "managePrices"):
-        raise HTTPException(status_code=403, detail="You do not have permission to change prices")
     order = await db.orders.find_one(order_scope(user, id=order_id), {"_id": 0})
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
@@ -288,6 +295,7 @@ async def update_order(order_id: str, body: OrderIn, user=Depends(require_permis
     if body.category not in ("normal", "wedding_intro"):
         raise HTTPException(status_code=400, detail="Invalid order category")
     order_scope(user, category=body.category)
+    _validate_price(user, order.get("category", body.category), body.total_price)
     if body.category != order.get("category", body.category):
         raise HTTPException(status_code=400, detail="The category of a saved order cannot be changed")
     updates = body.model_dump(exclude={"new_client", "initial_payment", "client_id", "point_of_contact"})
@@ -312,7 +320,7 @@ async def update_order(order_id: str, body: OrderIn, user=Depends(require_permis
         await schedule_reminders(fresh, client)
     await audit("Order updated", f"Order {order['order_number']} updated.", actor, order_id)
     fresh_order = await db.orders.find_one(order_scope(user, id=order_id), {"_id": 0})
-    return redact_order(user, _augment(fresh_order))
+    return redact_order(user, _augment(fresh_order), include_cake_price=True)
 
 
 @router.post("/orders/{order_id}/status")
