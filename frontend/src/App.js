@@ -60,8 +60,8 @@ function App() {
             <Route path="/wedding-introduction-cakes" element={<Navigate to="/orders?category=wedding_intro" replace />} />
             <Route path="/wedding-cakes" element={<Navigate to="/orders?category=wedding_intro" replace />} />
             <Route path="/wedding-intro" element={<Navigate to="/orders?category=wedding_intro" replace />} />
-            <Route path="/small-cakes" element={<Navigate to="/orders?category=normal" replace />} />
-            <Route path="/small-cake-orders" element={<Navigate to="/orders?category=normal" replace />} />
+            <Route path="/small-cakes" element={<RequirePermission perm="manageSmallCakes"><Navigate to="/orders?category=normal" replace /></RequirePermission>} />
+            <Route path="/small-cake-orders" element={<RequirePermission perm="manageSmallCakes"><Navigate to="/orders?category=normal" replace /></RequirePermission>} />
             <Route path="/orders/new" element={<OrderForm />} />
             <Route path="/orders/:id" element={<OrderDetail />} />
             <Route path="/orders/:id/edit" element={<OrderForm />} />
