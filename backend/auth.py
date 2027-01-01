@@ -57,6 +57,7 @@ def public_user(user: dict) -> dict:
     # Derived server-side from the stored role; the UI only uses this to decide what to render.
     out["access_role"] = access_role(user)
     out["permissions"] = sorted(permissions_for(user))
+    out["small_cake_workflow"] = True
     return out
 
 
