@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 from auth import require_permission
 from db import audit, db, now_iso, uid
 from storage import put_object
-from permissions import related_order_scope
+from permissions import financial_allocation_scope, related_order_scope
 
 router = APIRouter(tags=["financial-accountability"])
 MONEY = 2
@@ -206,7 +206,7 @@ async def finance_clients(user=Depends(require_permission("manageExpenses"))):
 async def list_expenses(q: str = "", start_date: str = "", end_date: str = "", category: str = "",
                         recipient: str = "", method: str = "", recorded_by: str = "", payment_id: str = "",
                         user=Depends(require_permission("manageExpenses"))):
-    docs = await db.business_expenses.find(active_filter(), {"_id": 0}).sort("date", -1).to_list(5000)
+    docs = await db.business_expenses.find(await financial_allocation_scope(user, **active_filter()), {"_id": 0}).sort("date", -1).to_list(5000)
     items = []
     for d in docs:
         if not _matches_date(d, start_date, end_date): continue
@@ -247,14 +247,14 @@ async def create_expense(body: ExpenseIn, user=Depends(require_permission("manag
 
 @router.get("/expenses/{expense_id}")
 async def get_expense(expense_id: str, user=Depends(require_permission("manageExpenses"))):
-    doc = await db.business_expenses.find_one({"id": expense_id}, {"_id": 0})
+    doc = await db.business_expenses.find_one(await financial_allocation_scope(user, id=expense_id), {"_id": 0})
     if not doc: raise HTTPException(status_code=404, detail="Expense not found")
     return doc
 
 
 @router.put("/expenses/{expense_id}")
 async def update_expense(expense_id: str, body: ExpenseIn, user=Depends(require_permission("manageExpenses"))):
-    old = await db.business_expenses.find_one({"id": expense_id}, {"_id": 0})
+    old = await db.business_expenses.find_one(await financial_allocation_scope(user, id=expense_id), {"_id": 0})
     if not old or old.get("status") == "reversed": raise HTTPException(status_code=404, detail="Active expense not found")
     allocation = money(body.allocation_amount if body.payment_id and body.allocation_amount is not None else body.amount if body.payment_id else 0)
     if body.payment_id:
@@ -271,7 +271,7 @@ async def update_expense(expense_id: str, body: ExpenseIn, user=Depends(require_
 
 @router.post("/expenses/{expense_id}/reverse")
 async def reverse_expense(expense_id: str, reason: str = Query(..., min_length=3), user=Depends(require_permission("manageExpenses"))):
-    old = await db.business_expenses.find_one({"id": expense_id}, {"_id": 0})
+    old = await db.business_expenses.find_one(await financial_allocation_scope(user, id=expense_id), {"_id": 0})
     if not old: raise HTTPException(status_code=404, detail="Expense not found")
     if old.get("status") == "reversed": raise HTTPException(status_code=400, detail="Expense already reversed")
     await db.business_expenses.update_one({"id": expense_id}, {"$set": {"status": "reversed", "reversed_by": user.get("email", ""), "reversed_at": now_iso(), "reversal_reason": reason}})
@@ -284,7 +284,7 @@ async def reverse_expense(expense_id: str, reason: str = Query(..., min_length=3
 async def list_deposits(q: str = "", start_date: str = "", end_date: str = "", client_id: str = "",
                         bank_account: str = "", source: str = "", payment_id: str = "",
                         user=Depends(require_permission("manageBankTransfers"))):
-    docs = await db.bank_deposits.find(active_filter(), {"_id": 0}).sort("date", -1).to_list(5000)
+    docs = await db.bank_deposits.find(await financial_allocation_scope(user, **active_filter()), {"_id": 0}).sort("date", -1).to_list(5000)
     items = []
     for d in docs:
         if not _matches_date(d, start_date, end_date): continue
@@ -338,14 +338,14 @@ async def create_deposit(body: DepositIn, user=Depends(require_permission("manag
 
 @router.get("/bank-deposits/{deposit_id}")
 async def get_deposit(deposit_id: str, user=Depends(require_permission("manageBankTransfers"))):
-    doc = await db.bank_deposits.find_one({"id": deposit_id}, {"_id": 0})
+    doc = await db.bank_deposits.find_one(await financial_allocation_scope(user, id=deposit_id), {"_id": 0})
     if not doc: raise HTTPException(status_code=404, detail="Deposit not found")
     return doc
 
 
 @router.put("/bank-deposits/{deposit_id}")
 async def update_deposit(deposit_id: str, body: DepositIn, user=Depends(require_permission("manageBankTransfers"))):
-    old = await db.bank_deposits.find_one({"id": deposit_id}, {"_id": 0})
+    old = await db.bank_deposits.find_one(await financial_allocation_scope(user, id=deposit_id), {"_id": 0})
     if not old or old.get("status") == "reversed": raise HTTPException(status_code=404, detail="Active deposit not found")
     if body.source == "Customer payment" and not body.payment_id:
         raise HTTPException(status_code=400, detail="Select the customer payment this deposit comes from.")
@@ -369,7 +369,7 @@ async def update_deposit(deposit_id: str, body: DepositIn, user=Depends(require_
 
 @router.post("/bank-deposits/{deposit_id}/reverse")
 async def reverse_deposit(deposit_id: str, reason: str = Query(..., min_length=3), user=Depends(require_permission("manageBankTransfers"))):
-    old = await db.bank_deposits.find_one({"id": deposit_id}, {"_id": 0})
+    old = await db.bank_deposits.find_one(await financial_allocation_scope(user, id=deposit_id), {"_id": 0})
     if not old: raise HTTPException(status_code=404, detail="Deposit not found")
     if old.get("status") == "reversed": raise HTTPException(status_code=400, detail="Deposit already reversed")
     await db.bank_deposits.update_one({"id": deposit_id}, {"$set": {"status": "reversed", "reversed_by": user.get("email", ""), "reversed_at": now_iso(), "reversal_reason": reason}})
@@ -417,8 +417,8 @@ async def monthly_summary(month: str = Query(default=""), user=Depends(require_p
     next_month = date(start.year + (start.month == 12), 1 if start.month == 12 else start.month + 1, 1)
     end = (next_month - timedelta(days=1)).isoformat()
     payments = await db.payments.find(await related_order_scope(user), {"_id": 0}).to_list(5000)
-    expenses = await db.business_expenses.find(active_filter(), {"_id": 0}).to_list(5000)
-    deposits = await db.bank_deposits.find(active_filter(), {"_id": 0}).to_list(5000)
+    expenses = await db.business_expenses.find(await financial_allocation_scope(user, **active_filter()), {"_id": 0}).to_list(5000)
+    deposits = await db.bank_deposits.find(await financial_allocation_scope(user, **active_filter()), {"_id": 0}).to_list(5000)
     ptotal = sum(float(p.get("amount", 0)) for p in payments if _matches_date(p, start.isoformat(), end))
     etotal = sum(float(e.get("amount", 0)) for e in expenses if _matches_date(e, start.isoformat(), end))
     dtotal = sum(float(d.get("amount", 0)) for d in deposits if _matches_date(d, start.isoformat(), end))
