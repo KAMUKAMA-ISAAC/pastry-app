@@ -237,7 +237,7 @@ export default function OrderForm() {
             <Field label="Colors"><input value={form.colors} onChange={(e) => set("colors", e.target.value)} className="pq-input" placeholder="e.g. blush, ivory" data-testid="order-colors" /></Field>
             <Field label="Theme"><input value={form.theme} onChange={(e) => set("theme", e.target.value)} className="pq-input" data-testid="order-theme" /></Field>
             <Field label="Quantity"><input type="number" min="1" value={form.quantity} onChange={(e) => set("quantity", e.target.value)} className="pq-input" data-testid="order-quantity" /></Field>
-            <Field label="Cake message"><input value={form.message} onChange={(e) => set("message", e.target.value)} className="pq-input sm:col-span-2" placeholder='e.g. "Happy 30th, Sarah"' data-testid="order-message" /></Field>
+            <Field label={smallCake ? "Cake Message (optional)" : "Cake message"}><input value={form.message} onChange={(e) => set("message", e.target.value)} className="pq-input sm:col-span-2" placeholder='e.g. "Happy 30th, Sarah"' data-testid="order-message" /></Field>
             {!smallCake && (<Field label="Design category">
               <select value={form.design_category} onChange={(e) => set("design_category", e.target.value)} className="pq-input" data-testid="order-design-category">
                 <option value="">Select…</option>
@@ -245,14 +245,26 @@ export default function OrderForm() {
               </select>
             </Field>)}
             {!smallCake && (<Field label="Decorations"><input value={form.decorations} onChange={(e) => set("decorations", e.target.value)} className="pq-input sm:col-span-2" data-testid="order-decorations" /></Field>)}
-            <Field label={smallCake ? "Notes" : "Special requests"}><textarea value={form.special_requests} onChange={(e) => set("special_requests", e.target.value)} className="pq-input sm:col-span-3" rows={2} data-testid="order-special-requests" /></Field>
+            {!smallCake && (
+              <Field label="Special requests"><textarea value={form.special_requests} onChange={(e) => set("special_requests", e.target.value)} className="pq-input sm:col-span-3" rows={2} data-testid="order-special-requests" /></Field>
+            )}
           </div>
           {smallCake ? (
-            <div className="mt-4">
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <Field label="Preferred Flavors (optional)">
                 <input value={preferredFlavors ?? form.flavors.join(", ")}
                   onChange={(e) => setPreferredFlavors(e.target.value)} className="pq-input" data-testid="order-preferred-flavors" />
               </Field>
+              <Field label="Preferred Design (optional)">
+                <input value={form.design_notes} onChange={(e) => set("design_notes", e.target.value)}
+                  className="pq-input" data-testid="order-preferred-design" />
+              </Field>
+              <div className="sm:col-span-2">
+                <Field label="Notes">
+                  <textarea value={form.special_requests} onChange={(e) => set("special_requests", e.target.value)}
+                    className="pq-input" rows={2} data-testid="order-special-requests" />
+                </Field>
+              </div>
             </div>
           ) : (
             <div className="grid gap-4 mt-4 pt-4 border-t border-[#F2EAE1]">
@@ -296,11 +308,13 @@ export default function OrderForm() {
             {form.fulfillment === "delivery" && (
               <Field label="Delivery location"><input value={form.delivery_location} onChange={(e) => set("delivery_location", e.target.value)} className="pq-input sm:col-span-2" data-testid="order-delivery-location" /></Field>
             )}
-            <Field label="Order status">
-              <select value={form.status} onChange={(e) => set("status", e.target.value)} className="pq-input" data-testid="order-status">
-                {meta?.statuses.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-            </Field>
+            {!smallCake && (
+              <Field label="Order status">
+                <select value={form.status} onChange={(e) => set("status", e.target.value)} className="pq-input" data-testid="order-status">
+                  {meta?.statuses.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </Field>
+            )}
           </div>
         </section>
 
@@ -326,12 +340,7 @@ export default function OrderForm() {
           </div>
         </section>}
 
-        {smallCake ? (
-          <details className="pq-card p-4 sm:p-6" hidden={step !== 2}>
-            <summary className="pq-eyebrow cursor-pointer">Additional order details</summary>
-            <div className="mt-4">{orderNotes}</div>
-          </details>
-        ) : (
+        {!smallCake && (
           <section className="pq-card p-4 sm:p-6">
             <p className="pq-eyebrow mb-4">Step {canPrice ? 5 : 4} — Notes</p>
             {orderNotes}
