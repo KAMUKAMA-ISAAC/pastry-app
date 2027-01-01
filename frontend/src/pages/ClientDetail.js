@@ -123,7 +123,7 @@ export default function ClientDetail() {
           className="pq-btn-outline justify-center leading-tight !text-[#9E2A2B] !border-[#F5CDCD] hover:!bg-[#FDF0F0]"
           data-testid="delete-client-btn"
         >
-          <Trash2 size={14} /> Delete
+          <Trash2 size={14} /> Delete Client
         </button>
       </div>
 
