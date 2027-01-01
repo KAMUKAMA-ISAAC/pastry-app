@@ -201,6 +201,11 @@ def test_manager_operational_workflow(manager, admin, data):
     detail = m.get(f"/orders/{oid}").json()["order"]
     assert detail["point_of_contact"] == "+256 772 123456"
     assert detail["size"] == "1 kg" and detail["total_price"] == 150000
+    lookup = {"q": created.json()["order_number"]}
+    assert m.get("/orders", params=lookup).json()["items"] == []
+    assert m.get("/orders", params={**lookup, "category": "normal"}).json()["items"][0]["id"] == oid
+    assert not any(order["id"] == oid for order in m.get("/dashboard").json()["upcoming"])
+    assert m.get("/search", params=lookup).json()["orders"] == []
     assert admin.get(f"/orders/{oid}").status_code == 404
     assert admin.get("/orders?category=normal").status_code == 403
     assert admin.post("/orders", json={
