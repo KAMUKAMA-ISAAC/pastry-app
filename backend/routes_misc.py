@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from auth import require_permission
 from db import audit, db, now_iso, selections, uid
-from permissions import FINANCIAL_AUDIT_ACTIONS, FINANCIAL_NOTIFICATION_TYPES, FINANCIAL_REMINDER_TYPES, can, order_scope, related_order_scope
+from permissions import FINANCIAL_AUDIT_ACTIONS, FINANCIAL_NOTIFICATION_TYPES, FINANCIAL_REMINDER_TYPES, can, order_scope, related_order_scope, shared_order_scope
 from reminders import process_due_reminders
 from storage import put_object
 
@@ -156,7 +156,7 @@ async def upload_logo(file: UploadFile = File(...), user=Depends(require_permiss
 @router.get("/reports/summary")
 async def reports_summary(user=Depends(require_permission("viewOperationalReports"))):
     show_money = can(user, "viewFinancialReports")
-    orders = await db.orders.find(order_scope(user, archived={"$ne": True}), {"_id": 0}).to_list(10000)
+    orders = await db.orders.find(shared_order_scope(user, archived={"$ne": True}), {"_id": 0}).to_list(10000)
     payments = await db.payments.find(await related_order_scope(user), {"_id": 0}).to_list(10000) if show_money else []
     clients = await db.clients.find({"archived": {"$ne": True}}, {"_id": 0}).to_list(10000)
     feedback = await db.feedback.find(await related_order_scope(user, archived={"$ne": True}), {"_id": 0}).to_list(1000)
