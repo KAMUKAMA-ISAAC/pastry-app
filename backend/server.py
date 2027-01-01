@@ -20,7 +20,7 @@ from routes_payments import router as payments_router
 from routes_finance import router as finance_router
 from routes_gallery import prepare_gallery, router as gallery_router
 from storage import init_storage, signed_url
-from permissions import can
+from permissions import can, order_scope
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -50,7 +50,7 @@ async def serve_file(path: str, request: Request, auth: str = Query(None)):
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
     try:
-        jwt.decode(token, os.environ["JWT_SECRET"], algorithms=["HS256"])
+        payload = jwt.decode(token, os.environ["JWT_SECRET"], algorithms=["HS256"])
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Invalid token")
     is_image = await db.order_images.find_one({"storage_path": path, "is_deleted": False})
@@ -59,10 +59,13 @@ async def serve_file(path: str, request: Request, auth: str = Query(None)):
     finance_deposit = await db.bank_deposits.find_one({"attachment": path})
     if not is_image and not settings and not finance_expense and not finance_deposit:
         raise HTTPException(status_code=404, detail="File not found")
-    if finance_expense or finance_deposit:
-        payload = jwt.decode(token, os.environ["JWT_SECRET"], algorithms=["HS256"])
-        user = await db.users.find_one({"id": payload["sub"]})
-        if not user or payload.get("ver", 0) != user.get("token_version", 0) or not can(user, "manageExpenses"):
+    if is_image or finance_expense or finance_deposit:
+        user = await db.users.find_one({"id": payload.get("sub")})
+        if not user or payload.get("ver", 0) != user.get("token_version", 0):
+            raise HTTPException(status_code=401, detail="Invalid session")
+        if is_image and not await db.orders.find_one(order_scope(user, id=is_image["order_id"]), {"_id": 1}):
+            raise HTTPException(status_code=404, detail="File not found")
+        if (finance_expense or finance_deposit) and not can(user, "manageExpenses"):
             raise HTTPException(status_code=403, detail="Financial attachments are restricted to Administrators")
     return RedirectResponse(signed_url(path), status_code=302)
 
