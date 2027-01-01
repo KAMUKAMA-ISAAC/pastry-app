@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
+import { ImagePlus } from "lucide-react";
 import api, { fmtErr } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { Field, MultiSelectChips, PageHeader } from "../components/ui-bits";
@@ -31,10 +32,13 @@ export default function OrderForm() {
     client_id: searchParams.get("client") || "",
   });
   const smallCake = smallCakeWorkflow && form.category === "normal" && canSmallCakes;
+  const canPriceSmallCake = smallCake && can("manageSmallCakePrices");
   const [step, setStep] = useState(1);
   const [loaded, setLoaded] = useState(!isEdit);
   const [loadError, setLoadError] = useState(false);
   const [referencePhoto, setReferencePhoto] = useState(null);
+  const [referencePreview, setReferencePreview] = useState("");
+  const referenceInput = useRef(null);
   const [preferredFlavors, setPreferredFlavors] = useState(null);
   const [clients, setClients] = useState([]);
   const [flavorOpts, setFlavorOpts] = useState([]);
@@ -66,6 +70,16 @@ export default function OrderForm() {
       }).catch(() => setLoadError(true));
     }
   }, [id, isEdit]);
+
+  useEffect(() => {
+    if (!referencePhoto) {
+      setReferencePreview("");
+      return;
+    }
+    const url = URL.createObjectURL(referencePhoto);
+    setReferencePreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [referencePhoto]);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const gotoStep = (nextStep) => {
@@ -106,6 +120,10 @@ export default function OrderForm() {
       gotoStep(1);
       return toast.error("Enter the delivery recipient’s phone number.");
     }
+    if (canPriceSmallCake && form.total_price !== "" && (!Number.isFinite(Number(form.total_price)) || Number(form.total_price) < 0)) {
+      gotoStep(2);
+      return toast.error("Enter a valid cake price.");
+    }
     if (!valid) return toast.error(canPrice ? "Please complete client, date needed and total price." : "Please complete client and date needed.");
     setSaving(true);
     const payload = {
@@ -118,7 +136,7 @@ export default function OrderForm() {
       initial_payment: canPay && !isEdit && Number(initialPayment.amount) > 0
         ? { ...initialPayment, amount: Number(initialPayment.amount) } : null,
     };
-    if (!canPrice) delete payload.total_price;
+    if (!canPrice && !canPriceSmallCake) delete payload.total_price;
     if (!smallCake) delete payload.point_of_contact;
     if (smallCake && preferredFlavors !== null) {
       payload.flavors = preferredFlavors.split(",").map((flavor) => flavor.trim()).filter(Boolean);
@@ -225,12 +243,17 @@ export default function OrderForm() {
                 {types.map((t) => <option key={t.id} value={t.name}>{t.name}</option>)}
               </select>
             </Field>
-            {!smallCake && (
-              <Field label="Size">
-                <select value={form.size} onChange={(e) => set("size", e.target.value)} className="pq-input" data-testid="order-size">
-                  <option value="">Select…</option>
-                  {sizes.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
-                </select>
+            <Field label={smallCake ? "Size (optional)" : "Size"}>
+              <select value={form.size} onChange={(e) => set("size", e.target.value)} className="pq-input" data-testid="order-size">
+                <option value="">Select…</option>
+                {form.size && !sizes.some((size) => size.name === form.size) && <option value={form.size}>{form.size}</option>}
+                {sizes.map((size) => <option key={size.id} value={size.name}>{size.name}</option>)}
+              </select>
+            </Field>
+            {canPriceSmallCake && (
+              <Field label="Cake Price (UGX)">
+                <input type="number" min="0" step="1" inputMode="numeric" value={form.total_price || ""}
+                  onChange={(e) => set("total_price", e.target.value)} className="pq-input" data-testid="order-small-cake-price" />
               </Field>
             )}
             {!smallCake && (<Field label="Tiers"><input type="number" min="1" value={form.tiers} onChange={(e) => set("tiers", e.target.value)} className="pq-input" data-testid="order-tiers" /></Field>)}
@@ -277,19 +300,40 @@ export default function OrderForm() {
             </div>
           )}
           {smallCake && (
-            <div className="mt-4 border-t border-[#F2EAE1] pt-4">
-              <Field label="Reference photo (optional)">
-                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="pq-input max-w-full text-sm"
-                  data-testid="order-reference-photo" onChange={(e) => {
+            <div className="mt-4 flex flex-wrap items-center gap-4 rounded-xl border border-[#EDE5DE] bg-[#FAF8F5] p-3 sm:p-4">
+              {referencePreview ? (
+                <img src={referencePreview} alt="Selected reference photo" className="size-16 rounded-lg object-cover" />
+              ) : (
+                <span className="grid size-16 shrink-0 place-items-center rounded-lg bg-[#F2EAE1] text-[#78665E]" aria-hidden="true">
+                  <ImagePlus size={22} strokeWidth={1.5} />
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-[#2B1B17]">Reference Photo <span className="text-xs font-normal text-[#78665E]">(optional)</span></p>
+                {referencePhoto && <p className="mt-1 truncate text-xs text-[#78665E]">{referencePhoto.name}</p>}
+              </div>
+              <div className="flex w-full items-center gap-3 sm:w-auto">
+                <input ref={referenceInput} id="order-reference-photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif"
+                  className="peer sr-only" data-testid="order-reference-photo" onChange={(e) => {
                     const file = e.target.files[0];
-                    if (file && file.size > 10 * 1024 * 1024) {
+                    if (!file) return;
+                    if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type) || file.size > 10 * 1024 * 1024) {
                       e.target.value = "";
-                      setReferencePhoto(null);
-                      return toast.error("Choose a reference photo under 10 MB.");
+                      return toast.error("Choose a JPG, PNG, WebP or GIF under 10 MB.");
                     }
-                    setReferencePhoto(file || null);
+                    setReferencePhoto(file);
                   }} />
-              </Field>
+                <label htmlFor="order-reference-photo"
+                  className="pq-btn-outline min-h-11 cursor-pointer peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">
+                  {referencePhoto ? "Change photo" : "Add photo"}
+                </label>
+                {referencePhoto && (
+                  <button type="button" className="min-h-11 text-sm text-[#78665E] underline underline-offset-4" onClick={() => {
+                    setReferencePhoto(null);
+                    referenceInput.current.value = "";
+                  }}>Remove</button>
+                )}
+              </div>
             </div>
           )}
         </section>

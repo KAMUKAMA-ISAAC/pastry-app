@@ -1,6 +1,7 @@
 import asyncio
 import csv
 import io
+import math
 import re
 import uuid
 from datetime import date, datetime, timezone
@@ -12,7 +13,8 @@ from pydantic import BaseModel
 from auth import require_permission
 from db import audit, compute_payment_status, db, next_seq, notify, now_iso, selections, uid
 from permissions import (FINANCIAL_AUDIT_ACTIONS, FINANCIAL_NOTIFICATION_TYPES, FINANCIAL_REMINDER_TYPES, can,
-                         order_scope, redact_order, redact_orders, related_order_scope)
+                         can_set_order_price, order_scope, redact_order, redact_orders, related_order_scope,
+                         shared_order_scope)
 from reminders import cancel_pending_reminders, schedule_reminders
 from routes_payments import create_payment
 from storage import put_object
@@ -54,7 +56,7 @@ class OrderIn(BaseModel):
     fulfillment: str = "pickup"
     delivery_location: str = ""
     point_of_contact: str | None = None
-    total_price: float | None = None  # administrators only (managePrices); omitted = unchanged / 0 on create
+    total_price: float | None = None  # omitted = unchanged / 0 on create
     status: str = "Inquiry"
     design_category: str = ""
     internal_notes: str = ""
@@ -74,6 +76,15 @@ def _contact_updates(body: OrderIn, previous: dict | None = None) -> dict:
     if body.fulfillment == "delivery" and not phone and (not previous or saved):
         raise HTTPException(status_code=422, detail="Enter the delivery recipient’s phone number")
     return {"point_of_contact": phone}
+
+
+def _validate_price(user, category, price):
+    if price is None:
+        return
+    if not can_set_order_price(user, category):
+        raise HTTPException(status_code=403, detail="You do not have permission to set prices")
+    if category == "normal" and (not math.isfinite(price) or price < 0):
+        raise HTTPException(status_code=422, detail="Enter a valid cake price")
 
 
 def _normalize_selections(body: OrderIn) -> dict:
@@ -149,7 +160,7 @@ async def list_orders(q: str = "", status: str = "", category: str = "", client_
         query["status"] = status
     if category:
         query["category"] = category
-    query = order_scope(user, **query)
+    query = shared_order_scope(user, **query)
     if client_id:
         query["client_id"] = client_id
     if payment_status:
@@ -182,10 +193,20 @@ async def list_orders(q: str = "", status: str = "", category: str = "", client_
     finals = await db.order_images.find({"order_id": {"$in": order_ids}, "kind": "final", "is_deleted": False},
                                         {"_id": 0, "order_id": 1, "storage_path": 1}).to_list(1000)
     fmap = {f["order_id"]: f["storage_path"] for f in finals}
+    reference_ids = [o["id"] for o in orders if o.get("category") == "normal" and o["id"] not in fmap]
+    reference_map = {}
+    if reference_ids:
+        references = db.order_images.find(
+            {"order_id": {"$in": reference_ids}, "kind": "reference", "is_deleted": False},
+            {"_id": 0, "order_id": 1, "storage_path": 1},
+        ).sort("created_at", -1)
+        async for image in references:
+            reference_map.setdefault(image["order_id"], image["storage_path"])
     for o in orders:
         o["client_name"] = cmap.get(o["client_id"], {}).get("full_name", "")
         o["client_phone"] = cmap.get(o["client_id"], {}).get("phone", "")
         o["final_image"] = fmap.get(o["id"])
+        o["display_image"] = o["final_image"] or reference_map.get(o["id"])
         o["balance"] = round(float(o.get("total_price", 0)) - float(o.get("total_paid", 0)), 2)
         _augment(o)
         redact_order(user, o)
@@ -194,8 +215,6 @@ async def list_orders(q: str = "", status: str = "", category: str = "", client_
 
 @router.post("/orders")
 async def create_order(body: OrderIn, user=Depends(require_permission("manageOrders"))):
-    if body.total_price is not None and not can(user, "managePrices"):
-        raise HTTPException(status_code=403, detail="You do not have permission to set prices")
     if body.initial_payment and not can(user, "managePayments"):
         raise HTTPException(status_code=403, detail="You do not have permission to record payments")
     if not body.date_needed:
@@ -203,6 +222,7 @@ async def create_order(body: OrderIn, user=Depends(require_permission("manageOrd
     if body.category not in ("wedding_intro", "normal"):
         raise HTTPException(status_code=400, detail="Invalid order category")
     order_scope(user, category=body.category)
+    _validate_price(user, body.category, body.total_price)
     contact = _contact_updates(body)
     actor = user.get("email", "")
     client = await _resolve_client(body, actor)
@@ -230,14 +250,14 @@ async def create_order(body: OrderIn, user=Depends(require_permission("manageOrd
     await audit("Order created", f"Order {order_number} created for {client['full_name']}.", actor, doc["id"])
     await notify("New order", f"{order_number} — {client['full_name']} · {doc.get('cake_type', '')} needed {doc['date_needed']}.", "order", doc["id"])
     doc.pop("_id", None)
-    return redact_order(user, _augment(doc))
+    return redact_order(user, _augment(doc), include_cake_price=True)
 
 
 @router.get("/orders/upcoming")
 async def upcoming_orders(user=Depends(require_permission("manageOrders"))):
     today = date.today().isoformat()
     orders = await db.orders.find(
-        order_scope(user, archived={"$ne": True}, date_needed={"$gte": today},
+        shared_order_scope(user, archived={"$ne": True}, date_needed={"$gte": today},
                     status={"$nin": list(DONE_STATUSES)}), {"_id": 0}).sort("date_needed", 1).to_list(100)
     client_ids = list({o["client_id"] for o in orders})
     clients = await db.clients.find({"id": {"$in": client_ids}}, {"_id": 0, "id": 1, "full_name": 1}).to_list(1000)
@@ -272,15 +292,13 @@ async def get_order(order_id: str, user=Depends(require_permission("manageOrders
         audits = [a for a in audits if a.get("action") not in FINANCIAL_AUDIT_ACTIONS]
     order["balance"] = round(float(order.get("total_price", 0)) - float(order.get("total_paid", 0)), 2)
     _augment(order)
-    redact_order(user, order)
+    redact_order(user, order, include_cake_price=True)
     return {"order": order, "client": client, "payments": payments, "images": images,
             "reminders": reminders, "feedback": feedback, "audits": audits}
 
 
 @router.put("/orders/{order_id}")
 async def update_order(order_id: str, body: OrderIn, user=Depends(require_permission("manageOrders"))):
-    if body.total_price is not None and not can(user, "managePrices"):
-        raise HTTPException(status_code=403, detail="You do not have permission to change prices")
     order = await db.orders.find_one(order_scope(user, id=order_id), {"_id": 0})
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
@@ -288,9 +306,12 @@ async def update_order(order_id: str, body: OrderIn, user=Depends(require_permis
     if body.category not in ("normal", "wedding_intro"):
         raise HTTPException(status_code=400, detail="Invalid order category")
     order_scope(user, category=body.category)
+    _validate_price(user, order.get("category", body.category), body.total_price)
     if body.category != order.get("category", body.category):
         raise HTTPException(status_code=400, detail="The category of a saved order cannot be changed")
     updates = body.model_dump(exclude={"new_client", "initial_payment", "client_id", "point_of_contact"})
+    if order.get("category") == "normal":
+        updates.pop("status", None)
     updates.update(_contact_updates(body, order))
     updates.update(_normalize_selections(body))
     if updates.get("total_price") is None:
@@ -312,7 +333,7 @@ async def update_order(order_id: str, body: OrderIn, user=Depends(require_permis
         await schedule_reminders(fresh, client)
     await audit("Order updated", f"Order {order['order_number']} updated.", actor, order_id)
     fresh_order = await db.orders.find_one(order_scope(user, id=order_id), {"_id": 0})
-    return redact_order(user, _augment(fresh_order))
+    return redact_order(user, _augment(fresh_order), include_cake_price=True)
 
 
 @router.post("/orders/{order_id}/status")
@@ -424,7 +445,7 @@ async def delete_image(order_id: str, image_id: str, user=Depends(require_permis
 @router.get("/designs")
 async def design_gallery(category: str = "", cake_type: str = "", flavor: str = "",
                          user=Depends(require_permission("manageDesigns"))):
-    query = order_scope(user, archived={"$ne": True})
+    query = shared_order_scope(user, archived={"$ne": True})
     if category:
         query["design_category"] = category
     if cake_type:
@@ -455,7 +476,7 @@ async def dashboard(user=Depends(require_permission("manageOrders"))):
     today = date.today().isoformat()
     month = today[:7]
     show_money = can(user, "viewFinancials")
-    live = order_scope(user, archived={"$ne": True})
+    live = order_scope(user, archived={"$ne": True}, category="wedding_intro")
     total_clients = await db.clients.count_documents({"archived": {"$ne": True}})
     total_orders = await db.orders.count_documents(live)
     completed = await db.orders.count_documents({**live, "status": "Completed"})
@@ -510,7 +531,7 @@ async def global_search(q: str = "", user=Depends(require_permission())):
         {"$or": [{"full_name": rx}, {"phone": rx}, {"whatsapp": rx}, {"email": rx}],
          "archived": {"$ne": True}}, {"_id": 0}).limit(8).to_list(8)
     orders = await db.orders.find(
-        order_scope(user, **{"$or": [{"order_number": rx}, {"flavor": rx}, {"cake_type": rx}, {"theme": rx}],
+        shared_order_scope(user, **{"$or": [{"order_number": rx}, {"flavor": rx}, {"cake_type": rx}, {"theme": rx}],
                              "archived": {"$ne": True}}), {"_id": 0}).limit(8).to_list(8)
     client_ids = list({o["client_id"] for o in orders})
     cls = await db.clients.find({"id": {"$in": client_ids}}, {"_id": 0, "id": 1, "full_name": 1}).to_list(100)

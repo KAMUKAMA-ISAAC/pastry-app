@@ -46,7 +46,7 @@ FINANCIAL_PERMISSIONS = frozenset({
     "exportFinancialData",
 })
 
-MANAGER_ONLY_PERMISSIONS = frozenset({"manageSmallCakes"})
+MANAGER_ONLY_PERMISSIONS = frozenset({"manageSmallCakes", "manageSmallCakePrices"})
 
 ADMIN_ONLY_PERMISSIONS = frozenset({"manageTeam", "assignRoles", "manageExpenses", "manageBankTransfers"})
 
@@ -79,16 +79,20 @@ def order_scope(user: dict, **query) -> dict:
     return query
 
 
-async def hidden_small_cake_ids(user: dict) -> list:
-    if can(user, "manageSmallCakes"):
-        return []
+def shared_order_scope(user: dict, **query) -> dict:
+    """Keep Small Cakes out of general views, even for managers."""
+    query.setdefault("category", {"$ne": "normal"})
+    return order_scope(user, **query)
+
+
+async def hidden_small_cake_ids() -> list:
     from db import db
     return await db.orders.distinct("id", {"category": "normal"})
 
 
 async def related_order_scope(user: dict, **query) -> dict:
     """Apply the same visibility to collections that store only the order ID."""
-    hidden = await hidden_small_cake_ids(user)
+    hidden = await hidden_small_cake_ids()
     if not hidden:
         return query
     if "order_id" in query:
@@ -99,7 +103,7 @@ async def related_order_scope(user: dict, **query) -> dict:
 
 
 async def financial_allocation_scope(user: dict, **query) -> dict:
-    hidden_orders = await hidden_small_cake_ids(user)
+    hidden_orders = await hidden_small_cake_ids()
     if not hidden_orders:
         return query
     from db import db
@@ -121,11 +125,22 @@ FINANCIAL_NOTIFICATION_TYPES = ("payment", "deposit", "finance", "receipt")
 FINANCIAL_REMINDER_TYPES = ("deposit_due",)
 
 
-def redact_order(user: dict, order: dict) -> dict:
+def can_set_order_price(user: dict, category: str) -> bool:
+    if category == "normal":
+        return can(user, "manageSmallCakePrices")
+    return can(user, "managePrices")
+
+
+def redact_order(user: dict, order: dict, *, include_cake_price: bool = False) -> dict:
     """Remove money fields from an order unless the user may view financials."""
     if not can(user, "viewFinancials"):
-        for f in ORDER_FINANCIAL_FIELDS:
-            order.pop(f, None)
+        show_cake_price = (
+            include_cake_price and order.get("category") == "normal"
+            and can(user, "manageSmallCakePrices")
+        )
+        for field in ORDER_FINANCIAL_FIELDS:
+            if field != "total_price" or not show_cake_price:
+                order.pop(field, None)
     return order
 
 
