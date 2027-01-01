@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 from auth import require_permission
 from db import audit, db, now_iso, uid
 from storage import put_object
+from permissions import related_order_scope
 
 router = APIRouter(tags=["financial-accountability"])
 MONEY = 2
@@ -26,8 +27,8 @@ def active_filter(extra=None):
     return {"status": {"$ne": "reversed"}, **(extra or {})}
 
 
-async def payment_record(payment_id):
-    p = await db.payments.find_one({"id": payment_id}, {"_id": 0})
+async def payment_record(payment_id, user):
+    p = await db.payments.find_one(await related_order_scope(user, id=payment_id), {"_id": 0})
     if not p:
         raise HTTPException(status_code=404, detail="Customer payment not found")
     order = await db.orders.find_one({"id": p.get("order_id")}, {"_id": 0})
@@ -57,10 +58,10 @@ async def payment_allocations(payment_id, exclude_kind=None, exclude_id=None):
             "allocated": money(deposited + spent + other), "remaining": money(0)}
 
 
-async def validate_payment_allocation(payment_id, amount, kind=None, record_id=None):
+async def validate_payment_allocation(payment_id, amount, user, kind=None, record_id=None):
     if not payment_id:
         return 0
-    p = await payment_record(payment_id)
+    p = await payment_record(payment_id, user)
     current = await payment_allocations(payment_id, kind, record_id)
     available = money(float(p.get("amount", 0)) - current["allocated"])
     if amount <= 0:
@@ -171,10 +172,10 @@ async def upload_finance_attachment(file: UploadFile = File(...), user=Depends(r
 
 @router.get("/finance/payments")
 async def finance_payments(q: str = "", client_id: str = "", user=Depends(require_permission("manageExpenses"))):
-    payments = await db.payments.find({}, {"_id": 0}).sort("date", -1).to_list(5000)
+    payments = await db.payments.find(await related_order_scope(user), {"_id": 0}).sort("date", -1).to_list(5000)
     result = []
     for raw in payments:
-        p = await payment_record(raw["id"])
+        p = await payment_record(raw["id"], user)
         if client_id and p.get("client_id") != client_id:
             continue
         if q and q.lower() not in " ".join(str(p.get(k, "")) for k in ("client_name", "order_number", "receipt_number", "reference")).lower():
@@ -233,7 +234,7 @@ async def create_expense(body: ExpenseIn, user=Depends(require_permission("manag
         allocation = money(body.allocation_amount if body.allocation_amount is not None else body.amount)
         if allocation > money(body.amount):
             raise HTTPException(status_code=400, detail="Payment allocation cannot exceed the expense amount.")
-        await validate_payment_allocation(body.payment_id, allocation)
+        await validate_payment_allocation(body.payment_id, allocation, user)
     else:
         allocation = 0
     ref = f"EXP-{datetime.now(timezone.utc).strftime('%Y%m')}-{(await db.counters.find_one_and_update({'_id': 'expense'}, {'$inc': {'seq': 1}}, upsert=True, return_document=True))['seq']:04d}"
@@ -259,7 +260,7 @@ async def update_expense(expense_id: str, body: ExpenseIn, user=Depends(require_
     if body.payment_id:
         if allocation > money(body.amount):
             raise HTTPException(status_code=400, detail="Payment allocation cannot exceed the expense amount.")
-        await validate_payment_allocation(body.payment_id, allocation, "expense", expense_id)
+        await validate_payment_allocation(body.payment_id, allocation, user, "expense", expense_id)
     doc = {**body.model_dump(), "allocation_amount": allocation, "recorded_by": old.get("recorded_by"),
            "updated_by": user.get("email", ""), "updated_at": now_iso(), "status": "active"}
     await db.business_expenses.update_one({"id": expense_id}, {"$set": doc})
@@ -308,11 +309,11 @@ async def create_deposit(body: DepositIn, user=Depends(require_permission("manag
     if body.source == "Customer payment" and not body.payment_id:
         raise HTTPException(status_code=400, detail="Select the customer payment this deposit comes from.")
     if body.payment_id:
-        p = await payment_record(body.payment_id)
+        p = await payment_record(body.payment_id, user)
         allocation = money(body.allocation_amount if body.allocation_amount is not None else body.amount)
         if allocation > money(body.amount):
             raise HTTPException(status_code=400, detail="Payment allocation cannot exceed the bank deposit amount.")
-        await validate_payment_allocation(body.payment_id, allocation)
+        await validate_payment_allocation(body.payment_id, allocation, user)
         client_id = body.client_id or p.get("client_id")
         if client_id != p.get("client_id"):
             raise HTTPException(status_code=400, detail="Selected client does not match the customer payment.")
@@ -349,11 +350,11 @@ async def update_deposit(deposit_id: str, body: DepositIn, user=Depends(require_
     if body.source == "Customer payment" and not body.payment_id:
         raise HTTPException(status_code=400, detail="Select the customer payment this deposit comes from.")
     if body.payment_id:
-        p = await payment_record(body.payment_id)
+        p = await payment_record(body.payment_id, user)
         allocation = money(body.allocation_amount if body.allocation_amount is not None else body.amount)
         if allocation > money(body.amount):
             raise HTTPException(status_code=400, detail="Payment allocation cannot exceed the bank deposit amount.")
-        await validate_payment_allocation(body.payment_id, allocation, "deposit", deposit_id)
+        await validate_payment_allocation(body.payment_id, allocation, user, "deposit", deposit_id)
         client_id, client_name, order_id, order_number, receipt_number = p.get("client_id"), p.get("client_name"), p.get("order_id"), p.get("order_number"), p.get("receipt_number")
     else:
         allocation, client_id, client_name, order_id, order_number, receipt_number = 0, body.client_id, "", "", "", ""
@@ -379,7 +380,7 @@ async def reverse_deposit(deposit_id: str, reason: str = Query(..., min_length=3
 
 @router.post("/finance/reconciliations")
 async def reconcile_payment(body: ReconciliationIn, user=Depends(require_permission("manageExpenses"))):
-    p = await payment_record(body.payment_id)
+    p = await payment_record(body.payment_id, user)
     a = await payment_allocations(body.payment_id)
     remaining = money(float(p.get("amount", 0)) - a["allocated"])
     if money(body.cash_held) > remaining:
@@ -395,8 +396,8 @@ async def reconcile_payment(body: ReconciliationIn, user=Depends(require_permiss
 
 @router.post("/finance/other-allocations")
 async def create_other_allocation(body: OtherAllocationIn, user=Depends(require_permission("manageExpenses"))):
-    await validate_payment_allocation(body.payment_id, body.amount)
-    p = await payment_record(body.payment_id)
+    await validate_payment_allocation(body.payment_id, body.amount, user)
+    p = await payment_record(body.payment_id, user)
     doc = {"id": uid(), "allocation_id": f"OTH-{datetime.now(timezone.utc).strftime('%Y%m')}-{uid()[:6].upper()}",
            **body.model_dump(), "client_name": p.get("client_name", ""), "order_number": p.get("order_number", ""),
            "status": "active", "recorded_by": user.get("email", ""), "created_at": now_iso()}
@@ -415,7 +416,7 @@ async def monthly_summary(month: str = Query(default=""), user=Depends(require_p
         raise HTTPException(status_code=400, detail="Month must use YYYY-MM format")
     next_month = date(start.year + (start.month == 12), 1 if start.month == 12 else start.month + 1, 1)
     end = (next_month - timedelta(days=1)).isoformat()
-    payments = await db.payments.find({}, {"_id": 0}).to_list(5000)
+    payments = await db.payments.find(await related_order_scope(user), {"_id": 0}).to_list(5000)
     expenses = await db.business_expenses.find(active_filter(), {"_id": 0}).to_list(5000)
     deposits = await db.bank_deposits.find(active_filter(), {"_id": 0}).to_list(5000)
     ptotal = sum(float(p.get("amount", 0)) for p in payments if _matches_date(p, start.isoformat(), end))
