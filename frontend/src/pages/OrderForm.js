@@ -71,6 +71,7 @@ export default function OrderForm() {
     setStep(nextStep);
     window.scrollTo(0, 0);
   };
+  const clientPhone = clientMode === "new" ? newClient.phone : clients.find((client) => client.id === form.client_id)?.phone;
   const contactDigits = form.point_of_contact.replace(/\D/g, "");
   const contactValid = /^[+\d\s().-]+$/.test(form.point_of_contact)
     && contactDigits.length >= 7 && contactDigits.length <= 15;
@@ -186,7 +187,14 @@ export default function OrderForm() {
                 <input type="tel" value={form.point_of_contact} onChange={(e) => set("point_of_contact", e.target.value)}
                   className="pq-input" placeholder="Recipient’s phone number" data-testid="order-point-of-contact" />
               </Field>
-              <p className="mt-1 text-xs text-[#78665E]">Use the number of the person receiving the cake. Required for delivery.</p>
+              <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-[#78665E]">
+                <p>Use the number of the person receiving the cake. Required for delivery.</p>
+                {clientPhone && (
+                  <button type="button" className="font-medium underline underline-offset-4" onClick={() => set("point_of_contact", clientPhone)}>
+                    Use client’s number
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </section>
@@ -218,11 +226,35 @@ export default function OrderForm() {
                 {sizes.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
               </select>
             </Field>
-            <Field label="Tiers"><input type="number" min="1" value={form.tiers} onChange={(e) => set("tiers", e.target.value)} className="pq-input" data-testid="order-tiers" /></Field>
+            {!smallCake && (<Field label="Tiers"><input type="number" min="1" value={form.tiers} onChange={(e) => set("tiers", e.target.value)} className="pq-input" data-testid="order-tiers" /></Field>)}
             <Field label="Colors"><input value={form.colors} onChange={(e) => set("colors", e.target.value)} className="pq-input" placeholder="e.g. blush, ivory" data-testid="order-colors" /></Field>
             <Field label="Theme"><input value={form.theme} onChange={(e) => set("theme", e.target.value)} className="pq-input" data-testid="order-theme" /></Field>
             <Field label="Quantity"><input type="number" min="1" value={form.quantity} onChange={(e) => set("quantity", e.target.value)} className="pq-input" data-testid="order-quantity" /></Field>
             <Field label="Cake message"><input value={form.message} onChange={(e) => set("message", e.target.value)} className="pq-input sm:col-span-2" placeholder='e.g. "Happy 30th, Sarah"' data-testid="order-message" /></Field>
+            {!smallCake && (<Field label="Design category">
+              <select value={form.design_category} onChange={(e) => set("design_category", e.target.value)} className="pq-input" data-testid="order-design-category">
+                <option value="">Select…</option>
+                {designCats.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
+              </select>
+            </Field>)}
+            {!smallCake && (<Field label="Decorations"><input value={form.decorations} onChange={(e) => set("decorations", e.target.value)} className="pq-input sm:col-span-2" data-testid="order-decorations" /></Field>)}
+            <Field label={smallCake ? "Notes (optional)" : "Special requests"}><textarea value={form.special_requests} onChange={(e) => set("special_requests", e.target.value)} className="pq-input sm:col-span-3" rows={2} data-testid="order-special-requests" /></Field>
+          </div>
+          <div className="grid sm:grid-cols-1 gap-4 mt-4 pt-4 border-t border-[#F2EAE1]">
+            <MultiSelectChips label={smallCake ? "Preferred flavors" : "Flavors (one or more)"} options={flavorOpts} selected={form.flavors}
+              onChange={(v) => set("flavors", v)} testid="order-flavors" />
+            {!smallCake && <>
+            <MultiSelectChips label="Fillings (one or more)" options={fillingOpts} selected={form.fillings}
+              onChange={(v) => set("fillings", v)} testid="order-fillings" />
+            <MultiSelectChips label="Frostings (one or more)" options={frostingOpts} selected={form.frostings}
+              onChange={(v) => set("frostings", v)} testid="order-frostings" />
+            </>}
+          </div>
+          {smallCake && (
+            <details className="mt-4 border-t border-[#F2EAE1] pt-4">
+              <summary className="cursor-pointer text-sm font-medium text-[#5A483E]">More cake options</summary>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <Field label="Tiers"><input type="number" min="1" value={form.tiers} onChange={(e) => set("tiers", e.target.value)} className="pq-input" data-testid="order-tiers" /></Field>
             <Field label="Design category">
               <select value={form.design_category} onChange={(e) => set("design_category", e.target.value)} className="pq-input" data-testid="order-design-category">
                 <option value="">Select…</option>
@@ -230,16 +262,15 @@ export default function OrderForm() {
               </select>
             </Field>
             <Field label="Decorations"><input value={form.decorations} onChange={(e) => set("decorations", e.target.value)} className="pq-input sm:col-span-2" data-testid="order-decorations" /></Field>
-            <Field label={smallCake ? "Notes (optional)" : "Special requests"}><textarea value={form.special_requests} onChange={(e) => set("special_requests", e.target.value)} className="pq-input sm:col-span-3" rows={2} data-testid="order-special-requests" /></Field>
-          </div>
-          <div className="grid sm:grid-cols-1 gap-4 mt-4 pt-4 border-t border-[#F2EAE1]">
-            <MultiSelectChips label={smallCake ? "Preferred flavors" : "Flavors (one or more)"} options={flavorOpts} selected={form.flavors}
-              onChange={(v) => set("flavors", v)} testid="order-flavors" />
+              </div>
+              <div className="mt-4 space-y-4">
             <MultiSelectChips label="Fillings (one or more)" options={fillingOpts} selected={form.fillings}
               onChange={(v) => set("fillings", v)} testid="order-fillings" />
             <MultiSelectChips label="Frostings (one or more)" options={frostingOpts} selected={form.frostings}
               onChange={(v) => set("frostings", v)} testid="order-frostings" />
-          </div>
+              </div>
+            </details>
+          )}
           {smallCake && (
             <div className="mt-4 border-t border-[#F2EAE1] pt-4">
               <Field label="Reference photo (optional)">
