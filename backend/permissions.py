@@ -79,16 +79,20 @@ def order_scope(user: dict, **query) -> dict:
     return query
 
 
-async def hidden_small_cake_ids(user: dict) -> list:
-    if can(user, "manageSmallCakes"):
-        return []
+def shared_order_scope(user: dict, **query) -> dict:
+    """Keep Small Cakes out of general views, even for managers."""
+    query.setdefault("category", {"$ne": "normal"})
+    return order_scope(user, **query)
+
+
+async def hidden_small_cake_ids() -> list:
     from db import db
     return await db.orders.distinct("id", {"category": "normal"})
 
 
 async def related_order_scope(user: dict, **query) -> dict:
     """Apply the same visibility to collections that store only the order ID."""
-    hidden = await hidden_small_cake_ids(user)
+    hidden = await hidden_small_cake_ids()
     if not hidden:
         return query
     if "order_id" in query:
@@ -99,7 +103,7 @@ async def related_order_scope(user: dict, **query) -> dict:
 
 
 async def financial_allocation_scope(user: dict, **query) -> dict:
-    hidden_orders = await hidden_small_cake_ids(user)
+    hidden_orders = await hidden_small_cake_ids()
     if not hidden_orders:
         return query
     from db import db
