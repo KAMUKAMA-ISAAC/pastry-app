@@ -75,7 +75,10 @@ function SidebarContent({ settings, onNavigate, footer }) {
 }
 
 export default function AppLayout() {
-  const { user, logout } = useAuth();
+  const { user, logout, can, smallCakeWorkflow } = useAuth();
+  const { pathname, search } = useLocation();
+  const smallCakeSection = smallCakeWorkflow && can("manageSmallCakes") && (pathname === "/small-cakes" || pathname === "/small-cake-orders" || (pathname.startsWith("/orders") && new URLSearchParams(search).get("category") === "normal"));
+  const newOrderUrl = smallCakeSection ? "/orders/new?category=normal" : "/orders/new";
   const navigate = useNavigate();
   const [settings, setSettings] = useState(null);
   const [unread, setUnread] = useState(0);
@@ -148,7 +151,7 @@ export default function AppLayout() {
               />
             </form>
             <div className="flex shrink-0 items-center gap-1 ml-auto sm:gap-2">
-              <button onClick={() => navigate("/orders/new")} aria-label="New order" className="pq-btn-primary min-w-11 max-sm:px-0" data-testid="header-new-order-btn">
+              <button onClick={() => navigate(newOrderUrl)} aria-label="New order" className="pq-btn-primary min-w-11 max-sm:px-0" data-testid="header-new-order-btn">
                 <Plus size={15} /> <span className="hidden sm:inline">New Order</span>
               </button>
               <button
