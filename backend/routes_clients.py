@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from auth import require_permission
-from permissions import redact_orders, related_order_scope, shared_order_scope
+from permissions import can, redact_orders, related_order_scope, shared_order_scope
 from db import audit, db, now_iso, uid
 
 router = APIRouter(prefix="/clients", tags=["clients"])
@@ -23,10 +23,26 @@ class ClientIn(BaseModel):
     important_notes: str = ""
 
 
+async def small_only_ids():
+    small = set(await db.orders.distinct("client_id", {"category": "normal"}))
+    main = set(await db.orders.distinct("client_id", {"category": {"$ne": "normal"}}))
+    return list(small - main)
+
+
+async def guard_client(user, client_id):
+    if not can(user, "manageSmallCakes") and client_id in await small_only_ids():
+        raise HTTPException(status_code=404, detail="Client not found")
+
+
 @router.get("")
 async def list_clients(q: str = "", filter: str = "all", archived: bool = False,
-                       page: int = 1, limit: int = 50, user=Depends(require_permission("manageClients"))):
+                       page: int = 1, limit: int = 50, scope: str = "main", user=Depends(require_permission("manageClients"))):
     query = {"archived": archived}
+    if scope == "small":
+        if not can(user, "manageSmallCakes"):
+            raise HTTPException(status_code=403, detail="Small Cakes access is restricted")
+    else:
+        query["id"] = {"$nin": await small_only_ids()}
     if q:
         query["$or"] = [
             {"full_name": {"$regex": q, "$options": "i"}},
@@ -66,6 +82,7 @@ async def create_client(body: ClientIn, user=Depends(require_permission("manageC
 
 @router.get("/{client_id}")
 async def get_client(client_id: str, user=Depends(require_permission("manageClients"))):
+    await guard_client(user, client_id)
     client = await db.clients.find_one({"id": client_id}, {"_id": 0})
     if not client:
         raise HTTPException(status_code=404, detail="Client not found")
@@ -80,6 +97,7 @@ async def get_client(client_id: str, user=Depends(require_permission("manageClie
 
 @router.put("/{client_id}")
 async def update_client(client_id: str, body: ClientIn, user=Depends(require_permission("manageClients"))):
+    await guard_client(user, client_id)
     res = await db.clients.update_one({"id": client_id}, {"$set": body.model_dump()})
     if res.matched_count == 0:
         raise HTTPException(status_code=404, detail="Client not found")
@@ -89,6 +107,7 @@ async def update_client(client_id: str, body: ClientIn, user=Depends(require_per
 
 @router.post("/{client_id}/archive")
 async def archive_client(client_id: str, user=Depends(require_permission("manageClients"))):
+    await guard_client(user, client_id)
     await db.clients.update_one({"id": client_id}, {"$set": {"archived": True}})
     await audit("Client archived", f"Client {client_id} archived.", user.get("email", ""))
     return {"ok": True}
@@ -96,6 +115,7 @@ async def archive_client(client_id: str, user=Depends(require_permission("manage
 
 @router.post("/{client_id}/restore")
 async def restore_client(client_id: str, user=Depends(require_permission("manageClients"))):
+    await guard_client(user, client_id)
     await db.clients.update_one({"id": client_id}, {"$set": {"archived": False}})
     await audit("Client restored", f"Client {client_id} restored.", user.get("email", ""))
     return {"ok": True}
@@ -103,6 +123,7 @@ async def restore_client(client_id: str, user=Depends(require_permission("manage
 
 @router.delete("/{client_id}")
 async def delete_client(client_id: str, user=Depends(require_permission("manageClients"))):
+    await guard_client(user, client_id)
     client = await db.clients.find_one({"id": client_id}, {"_id": 0})
     if not client:
         raise HTTPException(status_code=404, detail="Client not found")
