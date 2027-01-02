@@ -14,18 +14,22 @@ const EMPTY = {
   internal_notes: "", client_instructions: "", design_notes: "",
 };
 
+const orderDrafts = new Map();
+
 const SMALL_CAKE_STEPS = ["Client Details", "Cake Details", "Schedule"];
 
 export default function OrderForm() {
   const { id } = useParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
-  const { can, smallCakeWorkflow } = useAuth();
+  const { user, can, smallCakeWorkflow } = useAuth();
   const canPrice = can("managePrices");
   const canPay = can("managePayments");
   const [searchParams] = useSearchParams();
   const canSmallCakes = can("manageSmallCakes");
   const categoryFromLink = searchParams.get("category");
+  const draftKey = JSON.stringify([user?.id || user?.email, categoryFromLink === "normal" && canSmallCakes ? "small" : "main"]);
+  const [pendingDraft, setPendingDraft] = useState(() => !isEdit ? orderDrafts.get(draftKey) || null : null);
   const [form, setForm] = useState({
     ...EMPTY,
     category: !smallCakeWorkflow || (canSmallCakes && categoryFromLink === "normal") ? "normal" : "wedding_intro",
@@ -80,6 +84,23 @@ export default function OrderForm() {
     return () => URL.revokeObjectURL(url);
   }, [referencePhoto]);
 
+  const backToOrders = () => {
+    if (!isEdit && !pendingDraft) orderDrafts.set(draftKey, { form, step, clientMode, newClient, initialPayment, referencePhoto });
+    navigate(smallCake ? "/orders?category=normal" : "/orders");
+  };
+  const resumeDraft = () => {
+    setForm(pendingDraft.form);
+    setStep(pendingDraft.step);
+    setClientMode(pendingDraft.clientMode);
+    setNewClient(pendingDraft.newClient);
+    setInitialPayment(pendingDraft.initialPayment);
+    setReferencePhoto(pendingDraft.referencePhoto);
+    setPendingDraft(null);
+  };
+  const discardDraft = () => {
+    orderDrafts.delete(draftKey);
+    setPendingDraft(null);
+  };
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const gotoStep = (nextStep) => {
     setStep(nextStep);
@@ -141,6 +162,7 @@ export default function OrderForm() {
       const res = isEdit ? await api.put(`/orders/${id}`, payload) : await api.post("/orders", payload);
       toast.success(isEdit ? "Order updated" : `Order ${res.data.order_number} created`);
       const orderId = isEdit ? id : res.data.id;
+      if (!isEdit) orderDrafts.delete(draftKey);
       await uploadReference(orderId);
       navigate(`/orders/${orderId}`);
     } catch (err) {
@@ -164,6 +186,17 @@ export default function OrderForm() {
   return (
     <div data-testid="order-form-page" className="max-w-4xl">
       <PageHeader title={smallCake ? (isEdit ? "Edit Small Cake Order" : "New Small Cake Order") : (isEdit ? "Edit Cake Order" : "New Cake Order")} testid="order-form-header" />
+      <button type="button" onClick={backToOrders} className="pq-btn-outline mb-5 !py-3" disabled={saving}>← Back to Orders</button>
+      {pendingDraft ? (
+        <section className="pq-card p-5">
+          <h2 className="font-serif text-xl mb-2">Unfinished order</h2>
+          <p className="text-sm mb-4">Resume your previous order or discard it and start again.</p>
+          <div className="flex gap-3">
+            <button type="button" onClick={resumeDraft} className="pq-btn-rose">Resume Draft</button>
+            <button type="button" onClick={discardDraft} className="pq-btn-outline">Discard Draft</button>
+          </div>
+        </section>
+      ) : <>
       {smallCake && (
         <ol aria-label="Order progress" className="mb-5 grid grid-cols-3 gap-2 sm:gap-4">
           {SMALL_CAKE_STEPS.map((label, index) => (
@@ -397,6 +430,7 @@ export default function OrderForm() {
           <button type="button" onClick={() => navigate(-1)} className="pq-btn-outline" data-testid="order-cancel-btn">Cancel</button>
         </div>
       </form>
+      </>}
     </div>
   );
 }
