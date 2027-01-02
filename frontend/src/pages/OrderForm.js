@@ -220,7 +220,7 @@ export default function OrderForm() {
 
         <section className="pq-card p-4 sm:p-6" hidden={smallCake && step !== 2}>
           <p className="pq-eyebrow mb-4">{smallCake ? "Cake Details" : "Step 2 — Cake Details"}</p>
-          {!smallCake && (!isEdit || !smallCakeWorkflow) && canSmallCakes && <div className="grid sm:grid-cols-2 gap-4 mb-4">
+          {!smallCake && !smallCakeWorkflow && (!isEdit || !smallCakeWorkflow) && canSmallCakes && <div className="grid sm:grid-cols-2 gap-4 mb-4">
             {[
               { id: "wedding_intro", label: "Wedding & Introduction", desc: "Multi-tier couture centerpieces" },
               { id: "normal", label: "Normal (Small Cakes)", desc: "Birthdays, celebrations & bento cakes" },
@@ -236,7 +236,7 @@ export default function OrderForm() {
             <Field label="Cake type">
               <select value={form.cake_type} onChange={(e) => set("cake_type", e.target.value)} className="pq-input" data-testid="order-cake-type">
                 <option value="">Select…</option>
-                {types.map((t) => <option key={t.id} value={t.name}>{t.name}</option>)}
+                {smallCakeWorkflow && !smallCake ? [...new Set(["Wedding", "Introduction", ...(isEdit && form.cake_type ? [form.cake_type] : [])])].map((name) => <option key={name} value={name}>{name}</option>) : types.map((t) => <option key={t.id} value={t.name}>{t.name}</option>)}
               </select>
             </Field>
             <Field label={smallCake ? "Size (optional)" : "Size"}>
