@@ -131,7 +131,10 @@ async def _resolve_client(body: OrderIn, actor: str) -> dict:
                "preferred_contact": "Phone", "notes": "", "favorite_flavor": "",
                "preferred_style": "", "preferred_colors": "", "special_preferences": "",
                "important_notes": ""}
-        doc.update({k: v for k, v in body.new_client.items() if k in doc and k != "id"})
+        doc.update({k: v for k, v in body.new_client.items() if k in doc and k not in ("id", "archived", "created_at")})
+        doc["full_name"] = str(body.new_client["full_name"]).strip()
+        if not doc["full_name"]:
+            raise HTTPException(status_code=400, detail="Client name is required")
         await db.clients.insert_one(doc)
         await audit("Client created", f"Client '{doc['full_name']}' added via order.", actor)
         doc.pop("_id", None)
