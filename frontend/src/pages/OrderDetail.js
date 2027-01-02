@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Archive, ArchiveRestore, CalendarDays, Check, ImagePlus, Maximize2, Pencil, Printer, Star, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarDays, ImagePlus, Maximize2, Pencil, Printer, Star, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import api, { fileUrl, fmtErr, money } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import CakePhoto from "../components/CakePhoto";
 import { CategoryBadge, PayBadge, StatusBadge, UrgencyPill } from "../components/ui-bits";
 
-const TIMELINE = ["Inquiry", "Confirmed", "Deposit Paid", "In Preparation", "Baking", "Decorating", "Ready", "Picked Up", "Completed"];
 
 function RecordPaymentDialog({ order, onClose, onSaved }) {
   const [form, setForm] = useState({ amount: "", date: new Date().toISOString().slice(0, 10), method: "Cash", reference: "", notes: "" });
@@ -356,26 +355,6 @@ export default function OrderDetail() {
             )}
           </section>
 
-          <section className="pq-card order-5 p-4 sm:p-6" data-testid="timeline-section">
-            <h2 className="mb-4 font-serif text-xl text-[#2B1B17]">Order Timeline</h2>
-            <div className="flex flex-wrap items-center gap-y-3">
-              {TIMELINE.map((step, i) => {
-                const idx = TIMELINE.indexOf(order.status === "Cancelled" ? "Inquiry" : order.status);
-                const done = i <= idx;
-                return (
-                  <div key={step} className="flex items-center">
-                    <div className="flex items-center gap-1.5">
-                      <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${done ? "bg-[#2B1B17] text-[#FAF8F5]" : "bg-[#F2EAE1] text-[#B9ABA2]"}`}>
-                        {done ? <Check size={11} /> : i + 1}
-                      </span>
-                      <span className={`text-[11px] font-medium ${done ? "text-[#2B1B17]" : "text-[#B9ABA2]"}`}>{step}</span>
-                    </div>
-                    {i < TIMELINE.length - 1 && <span className="w-4 h-px bg-[#EDE5DE] mx-2" />}
-                  </div>
-                );
-              })}
-            </div>
-          </section>
         </div>
 
         <History className={smallCake ? "pq-card order-6 p-4 sm:p-6 lg:col-span-5 lg:space-y-4" : "contents lg:block lg:col-span-5 lg:space-y-5"}>
