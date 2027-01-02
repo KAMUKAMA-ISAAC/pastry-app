@@ -230,8 +230,12 @@ async def create_order(body: OrderIn, user=Depends(require_permission("manageOrd
     actor = user.get("email", "")
     client = await _resolve_client(body, actor)
     year = datetime.now(timezone.utc).year
-    seq = await next_seq("order", year)
-    order_number = f"PQ-{year}-{seq:04d}"
+    if body.category == "normal":
+        seq = await next_seq("small_cake_order", 0)
+        order_number = str(seq)
+    else:
+        seq = await next_seq("order", year)
+        order_number = f"PQ-{year}-{seq}"
     doc = body.model_dump(exclude={"new_client", "initial_payment", "point_of_contact"})
     doc.update(_normalize_selections(body))
     doc.update(contact)
