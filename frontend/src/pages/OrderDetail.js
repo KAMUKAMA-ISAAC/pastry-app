@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Archive, ArchiveRestore, CalendarDays, ImagePlus, Maximize2, Pencil, Printer, Star, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarDays, ImagePlus, Maximize2, Pencil, Star, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import api, { fileUrl, fmtErr, money } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
@@ -72,7 +72,6 @@ export default function OrderDetail() {
   const navigate = useNavigate();
   const { can, smallCakeWorkflow } = useAuth();
   const [data, setData] = useState(null);
-  const [meta, setMeta] = useState(null);
   const [showPay, setShowPay] = useState(false);
   const [lightbox, setLightbox] = useState(null);
   const finalInput = useRef(null);
@@ -81,12 +80,11 @@ export default function OrderDetail() {
   const load = () => api.get(`/orders/${id}`).then((r) => setData(r.data)).catch(() => toast.error("Order not found"));
   useEffect(() => {
     load();
-    api.get("/orders/meta").then((r) => setMeta(r.data)).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   if (!data) return <div className="pq-card h-96 animate-pulse" data-testid="order-detail-loading" />;
-  const { order, client, payments, images, reminders, feedback, audits } = data;
+  const { order, client, payments, images, feedback, audits } = data;
   const finalImg = images.find((i) => i.kind === "final");
   const refImgs = images.filter((i) => i.kind === "reference");
   const smallCake = smallCakeWorkflow && order.category === "normal" && can("manageSmallCakes");
@@ -112,15 +110,6 @@ export default function OrderDetail() {
     load();
   };
 
-  const setStatus = async (status) => {
-    try {
-      await api.post(`/orders/${id}/status`, { status });
-      toast.success(`Status → ${status}`);
-      load();
-    } catch (err) {
-      toast.error(fmtErr(err));
-    }
-  };
 
   const toggleArchive = async () => {
     await api.post(`/orders/${id}/${order.archived ? "restore" : "archive"}`).catch((e) => toast.error(fmtErr(e)));
@@ -245,21 +234,13 @@ export default function OrderDetail() {
         )}
       </section>}
       </section>
-      <div className="mb-5 flex flex-wrap items-center gap-2 no-print">
-        <select value={order.status} onChange={(e) => setStatus(e.target.value)} aria-label="Order status" className="pq-input !w-44 !py-2" data-testid="order-status-select">
-          {meta?.statuses.map((s) => <option key={s} value={s}>{s}</option>)}
-        </select>
-        {can("managePayments") && (
-          <button onClick={() => setShowPay(true)} className="pq-btn-rose !py-2" data-testid="record-payment-btn">Record Payment</button>
-        )}
-        <button onClick={() => navigate(`/orders/${id}/edit`)} className="pq-btn-outline !py-2" data-testid="edit-order-btn"><Pencil size={14} /> Edit</button>
-        <button onClick={() => window.print()} className="pq-btn-outline !py-2" aria-label="Print order" data-testid="print-order-btn"><Printer size={14} /></button>
-        <button onClick={toggleArchive} className="pq-btn-outline !py-2" aria-label={order.archived ? "Restore order" : "Archive order"} data-testid="archive-order-btn">
-          {order.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
-        </button>
-        {can("deleteOrders") && <button onClick={deleteOrder} className="pq-btn-outline !py-2 !text-[#9E2A2B] !border-[#F5CDCD] hover:!bg-[#FDF0F0]" title="Delete order permanently" data-testid="delete-order-btn">
-          <Trash2 size={14} /> Delete Order
-        </button>}
+      <div className="mb-5 no-print">
+        <div className="flex items-center gap-2">
+          <button onClick={() => navigate(`/orders/${id}/edit`)} className="pq-btn-outline flex-1 justify-center !px-2 !py-3 text-xs sm:text-sm" data-testid="edit-order-btn"><Pencil size={14} /> Edit</button>
+          {can("deleteOrders") && <button onClick={deleteOrder} className="pq-btn-outline flex-1 justify-center !px-2 !py-3 text-xs sm:text-sm !text-[#9E2A2B] !border-[#F5CDCD]" data-testid="delete-order-btn"><Trash2 size={14} /> Delete Order</button>}
+          <button onClick={toggleArchive} className="pq-btn-outline flex-1 justify-center !px-2 !py-3 text-xs sm:text-sm" data-testid="archive-order-btn">{order.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}{order.archived ? "Restore" : "Archive"}</button>
+        </div>
+        {can("managePayments") && <button onClick={() => setShowPay(true)} className="pq-btn-rose mt-3 !py-2" data-testid="record-payment-btn">Record Payment</button>}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5">
@@ -388,24 +369,6 @@ export default function OrderDetail() {
             )}
           </section>}
 
-          <section className="pq-card order-6 p-4 sm:p-6" data-testid="reminders-section">
-            <h2 className="mb-4 font-serif text-xl text-[#2B1B17]">Email Reminders</h2>
-            {reminders.length === 0 ? (
-              <p className="text-sm text-[#B9ABA2]">No reminders scheduled.</p>
-            ) : (
-              <div className="space-y-2.5">
-                {reminders.map((r) => (
-                  <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 text-sm" data-testid={`reminder-${r.id}`}>
-                    <div>
-                      <p className="text-[#2B1B17] capitalize">{r.type?.replace(/_/g, " ") || "Reminder"}</p>
-                      <p className="text-xs text-[#78665E]">Scheduled {r.scheduled_date}{r.sent_date ? ` · Sent ${r.sent_date.slice(0, 10)}` : ""}{r.error ? ` · ${r.error}` : ""}</p>
-                    </div>
-                    <Badge label={r.status} styles={{ scheduled: "bg-[#FAF1E8] text-[#9E5A20] border-[#F0D5BD]", sent: "bg-[#EEF4EB] text-[#2E5A2A] border-[#CADBC2]", failed: "bg-[#FDF0F0] text-[#9E2A2B] border-[#F5CDCD]", cancelled: "bg-[#F5EFEA] text-[#78665E] border-[#EDE5DE]" }} />
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
 
           <section className="pq-card order-7 p-4 sm:p-6" data-testid="order-feedback-section">
             <h2 className="mb-4 font-serif text-xl text-[#2B1B17]">Client Feedback</h2>
