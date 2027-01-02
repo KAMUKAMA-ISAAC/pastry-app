@@ -53,7 +53,7 @@ export default function OrderForm() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    api.get("/clients?limit=1000").then((r) => setClients(r.data.items)).catch(() => {});
+    api.get(`/clients?limit=1000${smallCake ? "&scope=small" : ""}`).then((r) => setClients(r.data.items)).catch(() => {});
     api.get("/catalog/flavors").then((r) => setFlavorOpts(r.data.filter((x) => x.active))).catch(() => {});
     api.get("/catalog/fillings").then((r) => setFillingOpts(r.data.filter((x) => x.active))).catch(() => {});
     api.get("/catalog/frostings").then((r) => setFrostingOpts(r.data.filter((x) => x.active))).catch(() => {});
